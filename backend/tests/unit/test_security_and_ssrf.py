@@ -5,6 +5,7 @@ from __future__ import annotations
 import jwt
 import pytest
 
+from app.core.config import Settings
 from app.core.security import (
     create_access_token,
     create_refresh_token,
@@ -64,3 +65,10 @@ def test_ssrf_blocks_unsafe_urls(bad_url: str) -> None:
 def test_ssrf_allows_public_https_url_syntax() -> None:
     normalized = validate_public_http_url("example.com/pricing", resolve_dns=False)
     assert normalized == "https://example.com/pricing"
+
+
+def test_postgres_url_normalization_for_psycopg3() -> None:
+    s1 = Settings(database_url="postgres://user:pass@db.example.com:5432/leadpulse")
+    s2 = Settings(database_url="postgresql://user:pass@db.example.com:5432/leadpulse")
+    assert s1.database_url.startswith("postgresql+psycopg://")
+    assert s2.database_url.startswith("postgresql+psycopg://")

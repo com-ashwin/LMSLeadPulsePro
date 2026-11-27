@@ -2,20 +2,29 @@
 
 from __future__ import annotations
 
+import os
 from functools import lru_cache
 from pathlib import Path
 from typing import List
 
-from pydantic import Field
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ROOT_DIR = Path(__file__).resolve().parents[3]
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 ENV_FILE = ROOT_DIR / ".env"
+IS_VERCEL = os.environ.get("VERCEL") == "1"
+
+
+def _default_database_url() -> str:
+    if IS_VERCEL:
+        # Fallback for unconfigured Vercel previews (ephemeral; attach PostgreSQL in production).
+        return "sqlite:////tmp/leadpulse.db"
+    return f"sqlite:///{(BACKEND_DIR / 'data' / 'leadpulse.db').as_posix()}"
 
 
 class Settings(BaseSettings):
-    """Application settings with safe local development defaults."""
+    """Application settings with safe local development and serverless defaults."""
 
     model_config = SettingsConfigDict(
         env_file=str(ENV_FILE) if ENV_FILE.exists() else None,
@@ -24,17 +33,26 @@ class Settings(BaseSettings):
     )
 
     app_name: str = "LeadPulse"
-    app_env: str = "development"
+    app_env: str = "production" if IS_VERCEL else "development"
     app_host: str = "127.0.0.1"
     app_port: int = 8100
 
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
 
-    # Isolated local SQLite inside d:\Work\LeadPulse\backend\data by default;
-    # swap to PostgreSQL 17 DSN (`postgresql+psycopg://...`) via .env.
-    database_url: str = Field(
-        default=f"sqlite:///{(BACKEND_DIR / 'data' / 'leadpulse.db').as_posix()}"
-    )
+    # Isolated local SQLite in dev; normalize cloud Postgres DSNs to psycopg3 automatically.
+    database_url: str = Field(default_factory=_default_database_url)
+
+    @field_validator("database_url", mode="before")
+    @classmethod
+    def _normalize_postgres_url(cls, value: str) -> str:
+        raw = (value or "").strip()
+        if not raw:
+            return _default_database_url()
+        if raw.startswith("postgres://"):
+            return "postgresql+psycopg://" + raw[len("postgres://") :]
+        if raw.startswith("postgresql://"):
+            return "postgresql+psycopg://" + raw[len("postgresql://") :]
+        return raw
 
     # Security
     jwt_secret_key: str = "dev-only-change-me-leadpulse-jwt-secret-32chars"
@@ -43,8 +61,8 @@ class Settings(BaseSettings):
     jwt_refresh_token_expire_days: int = 7
     app_encryption_key: str = "dev-only-change-me-encryption-key-32bytes"
 
-    # Background Worker
-    enable_embedded_worker: bool = True
+    # Background Worker (disabled automatically in Vercel serverless functions)
+    enable_embedded_worker: bool = Field(default=not IS_VERCEL)
     worker_poll_interval_seconds: float = 1.5
 
     # Default AI Provider (cloud-first defaults; Ollama remains an optional preset)

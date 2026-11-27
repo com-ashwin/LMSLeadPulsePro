@@ -7,12 +7,13 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, get_project_with_access
+from app.core.config import get_settings
 from app.core.database import get_db
 from app.models.platform import AuditLog, BackgroundJob
 from app.models.project import Project
 from app.models.user import User
 from app.schemas.platform import AuditLogResponse, BackgroundJobResponse
-from app.worker import enqueue_job
+from app.worker import enqueue_job, job_registry
 
 router = APIRouter()
 
@@ -38,7 +39,7 @@ def list_project_jobs(
     response_model=BackgroundJobResponse,
     status_code=status.HTTP_202_ACCEPTED,
 )
-def enqueue_diagnostic_job(
+async def enqueue_diagnostic_job(
     project_access: tuple[Project, str] = Depends(get_project_with_access),
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -51,6 +52,20 @@ def enqueue_diagnostic_job(
         user_id=user.id,
         payload={"project_name": project.name},
     )
+    settings = get_settings()
+    if not settings.enable_embedded_worker:
+        handler = job_registry.get(job.job_type)
+        if handler is not None:
+            from datetime import datetime, timezone
+
+            now = datetime.now(timezone.utc)
+            job.started_at = now
+            job.attempts += 1
+            job.result_json = await handler(db, job)
+            job.status = "succeeded"
+            job.progress_pct = 100
+            job.progress_message = "Completed (serverless inline)"
+            job.finished_at = datetime.now(timezone.utc)
     db.commit()
     db.refresh(job)
     return BackgroundJobResponse.model_validate(job)
