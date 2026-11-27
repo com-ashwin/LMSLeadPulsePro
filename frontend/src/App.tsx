@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { api, clearTokens, getStoredTokens } from './api/client';
+import { api, clearTokens, getStoredTokens, setUnauthorizedHandler } from './api/client';
 import { AuthScreen } from './components/AuthScreen';
 import { DashboardView } from './components/DashboardView';
 import { IntegrationsView } from './components/IntegrationsView';
@@ -32,6 +32,7 @@ export function App() {
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editingProject, setEditingProject] = useState<Project | null>(null);
+  const [sessionNotice, setSessionNotice] = useState<string | null>(null);
 
   const refreshProjects = useCallback(async (preferredId?: string) => {
     const res = await api.listProjects('all');
@@ -59,6 +60,21 @@ export function App() {
     }
     const summary = await api.getProjectAnalytics(projectId);
     setAnalytics(summary);
+  }, []);
+
+  useEffect(() => {
+    setUnauthorizedHandler((reason) => {
+      setModalOpen(false);
+      setEditingProject(null);
+      setUser(null);
+      setProjects([]);
+      setActiveProject(null);
+      setAnalytics(null);
+      setSessionNotice(
+        `${reason} If running on Vercel without a PostgreSQL DATABASE_URL, ephemeral /tmp storage resets between invocations.`,
+      );
+    });
+    return () => setUnauthorizedHandler(null);
   }, []);
 
   useEffect(() => {
@@ -90,6 +106,7 @@ export function App() {
   }, [user, activeProject, refreshAnalytics]);
 
   const handleAuthenticated = async (loggedUser: User) => {
+    setSessionNotice(null);
     setUser(loggedUser);
     await refreshProjects();
   };
@@ -144,7 +161,7 @@ export function App() {
   }
 
   if (!user) {
-    return <AuthScreen onAuthenticated={handleAuthenticated} />;
+    return <AuthScreen onAuthenticated={handleAuthenticated} sessionNotice={sessionNotice} />;
   }
 
   return (
@@ -164,6 +181,15 @@ export function App() {
 
       <main className="pl-60 pt-16 min-h-screen">
         <div className="max-w-[1480px] mx-auto p-6 md:p-8 lg:p-10">
+          {health?.database.persistent === false && (
+            <div className="mb-6 px-4 py-3 rounded-xl bg-[#FFFBEB] border border-[#FCD34D] text-xs text-[#92400E]">
+              <span className="font-semibold">Ephemeral Serverless Database Active:</span> Vercel is
+              currently running on temporary <code className="font-mono">/tmp/leadpulse.db</code>{' '}
+              storage, so accounts and workspaces reset between cold starts. Set{' '}
+              <code className="font-mono">DATABASE_URL</code> to a cloud PostgreSQL database
+              (Supabase or Neon) in Vercel Environment Variables and redeploy.
+            </div>
+          )}
           {section === 'dashboard' && (
             <DashboardView
               user={user}

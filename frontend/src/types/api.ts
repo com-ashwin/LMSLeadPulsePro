@@ -146,7 +146,7 @@ export interface HealthStatus {
   status: string;
   app: string;
   environment: string;
-  database: { connected: boolean; dialect: string };
+  database: { connected: boolean; dialect: string; persistent?: boolean };
   worker: { embedded: boolean; mode: string };
   docker_required: boolean;
   redis_required: boolean;

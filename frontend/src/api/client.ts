@@ -42,6 +42,12 @@ export class ApiError extends Error {
   }
 }
 
+let unauthorizedHandler: ((reason: string) => void) | null = null;
+
+export function setUnauthorizedHandler(fn: ((reason: string) => void) | null): void {
+  unauthorizedHandler = fn;
+}
+
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const { access } = getStoredTokens();
   const headers = new Headers(init.headers);
@@ -75,6 +81,12 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
       const first = data.detail[0] as { msg?: string; loc?: unknown[] };
       if (typeof first?.msg === 'string') {
         detail = first.msg.replace(/^Value error,\s*/i, '');
+      }
+    }
+    if (res.status === 401 && !path.startsWith('/auth/login') && !path.startsWith('/auth/register')) {
+      clearTokens();
+      if (unauthorizedHandler) {
+        unauthorizedHandler(detail);
       }
     }
     throw new ApiError(res.status, detail);

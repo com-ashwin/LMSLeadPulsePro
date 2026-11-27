@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.core.config import get_settings
+from app.core.config import IS_VERCEL, get_settings
 from app.core.database import get_db
 
 router = APIRouter()
@@ -26,7 +26,11 @@ def health_check(db: Session = Depends(get_db)) -> dict:
         "status": "ok" if db_ok else "degraded",
         "app": settings.app_name,
         "environment": settings.app_env,
-        "database": {"connected": db_ok, "dialect": dialect},
+        "database": {
+            "connected": db_ok,
+            "dialect": dialect,
+            "persistent": not (IS_VERCEL and settings.is_sqlite),
+        },
         "worker": {"embedded": settings.enable_embedded_worker, "mode": "db_backed_no_redis"},
         "docker_required": False,
         "redis_required": False,

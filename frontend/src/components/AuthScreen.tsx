@@ -5,6 +5,7 @@ import type { User } from '../types/api';
 
 interface AuthScreenProps {
   onAuthenticated: (user: User) => void;
+  sessionNotice?: string | null;
 }
 
 const PIPELINE_STEPS = [
@@ -15,7 +16,7 @@ const PIPELINE_STEPS = [
   'Multi-Tone Pitch Studio & Approved Outreach',
 ];
 
-export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
+export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated, sessionNotice }) => {
   const [mode, setMode] = useState<'login' | 'register'>('register');
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -148,6 +149,12 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
               ? 'The first registered user becomes workspace admin. All project data stays isolated.'
               : 'Sign in with your LeadPulse credentials to access your projects.'}
           </p>
+
+          {sessionNotice && !error && (
+            <div className="mb-4 px-3.5 py-2.5 rounded-lg bg-[#FFFBEB] border border-[#FCD34D] text-xs text-[#92400E]">
+              {sessionNotice}
+            </div>
+          )}
 
           {error && (
             <div className="mb-4 px-3.5 py-2.5 rounded-lg bg-[#FFF4F1] border border-[#F5C2B4] text-xs text-[#9E422C]">
