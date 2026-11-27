@@ -1,0 +1,15 @@
+"""SQLAlchemy model registry for Alembic and application imports."""
+
+from app.models.platform import AuditLog, BackgroundJob, IntegrationConfig
+from app.models.project import DEFAULT_SCORING_WEIGHTS, Project, ProjectMember
+from app.models.user import User
+
+__all__ = [
+    "User",
+    "Project",
+    "ProjectMember",
+    "DEFAULT_SCORING_WEIGHTS",
+    "IntegrationConfig",
+    "BackgroundJob",
+    "AuditLog",
+]

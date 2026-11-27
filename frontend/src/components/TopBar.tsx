@@ -1,0 +1,136 @@
+import React, { useState } from 'react';
+import { ChevronDown, LogOut, Plus, Check } from 'lucide-react';
+import type { Project, User } from '../types/api';
+
+interface TopBarProps {
+  projects: Project[];
+  activeProject: Project | null;
+  onSelectProject: (project: Project) => void;
+  onNewProject: () => void;
+  user: User;
+  onLogout: () => void;
+}
+
+export const TopBar: React.FC<TopBarProps> = ({
+  projects,
+  activeProject,
+  onSelectProject,
+  onNewProject,
+  user,
+  onLogout,
+}) => {
+  const [dropdownOpen, setDropdownOpen] = useState(false);
+
+  return (
+    <header className="fixed top-0 left-60 right-0 h-16 bg-white/90 backdrop-blur-xl border-b border-[#E6E4DD] z-30">
+      <div
+        className="absolute inset-0 pointer-events-none opacity-55"
+        style={{
+          background:
+            'radial-gradient(ellipse at 35% -10%, #FEF3C7 0%, #E0F2FE 45%, transparent 80%)',
+        }}
+      />
+      <div className="relative h-full px-6 flex items-center justify-between gap-4">
+        {/* Active Project Switcher */}
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => setDropdownOpen((v) => !v)}
+            className="flex items-center gap-2.5 px-3 py-1.5 rounded-lg bg-white/80 border border-[#E6E4DD] hover:bg-[#F4F4F0] transition-colors text-left"
+          >
+            <div className="flex flex-col">
+              <span className="text-xs font-semibold text-[#1C1B18] leading-tight">
+                {activeProject ? activeProject.name : 'No Project Selected'}
+              </span>
+              <span className="text-[10px] text-[#5C605C] leading-tight">
+                {activeProject
+                  ? activeProject.industry || activeProject.niche || 'Active Workspace'
+                  : 'Create a project to begin'}
+              </span>
+            </div>
+            <ChevronDown className="w-3.5 h-3.5 text-[#5C605C]" />
+          </button>
+
+          {dropdownOpen && (
+            <div className="absolute left-0 mt-1.5 w-72 bg-white border border-[#E6E4DD] rounded-xl shadow-lg py-1.5 z-50">
+              <p className="px-3 py-1 text-[10px] font-mono uppercase tracking-wider text-[#5C605C]">
+                Switch Project Workspace
+              </p>
+              {projects.length === 0 ? (
+                <p className="px-3 py-2 text-xs text-[#5C605C]">No projects yet.</p>
+              ) : (
+                <div className="max-h-64 overflow-y-auto">
+                  {projects.map((proj) => (
+                    <button
+                      key={proj.id}
+                      type="button"
+                      onClick={() => {
+                        onSelectProject(proj);
+                        setDropdownOpen(false);
+                      }}
+                      className="w-full px-3 py-2 flex items-center justify-between text-left hover:bg-[#F4F4F0] transition-colors"
+                    >
+                      <div className="min-w-0 pr-2">
+                        <p className="text-xs font-medium text-[#1C1B18] truncate">{proj.name}</p>
+                        <p className="text-[10px] text-[#5C605C] truncate">
+                          {proj.status === 'archived' ? 'Archived' : proj.industry || 'Active'}
+                        </p>
+                      </div>
+                      {activeProject?.id === proj.id && (
+                        <Check className="w-3.5 h-3.5 text-[#006D4B] shrink-0" />
+                      )}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Right Controls */}
+        <div className="flex items-center gap-3">
+          <div className="hidden lg:flex items-center gap-2 px-2.5 py-1 rounded-full bg-[#EDEEEA] text-[11px] font-medium text-[#1C1B18]">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#006D4B]" />
+            <span>Project Isolation Enforced</span>
+          </div>
+
+          <button
+            type="button"
+            onClick={onNewProject}
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium bg-[#1C1B18] text-[#FAF9F6] hover:opacity-90 transition-opacity"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>New Project</span>
+          </button>
+
+          <div className="flex items-center gap-2.5 pl-2 border-l border-[#E6E4DD]">
+            <div className="w-8 h-8 rounded-full bg-[#EDEEEA] text-[#1C1B18] flex items-center justify-center font-headline font-semibold text-xs">
+              {user.full_name
+                .split(' ')
+                .map((p) => p[0])
+                .join('')
+                .slice(0, 2)
+                .toUpperCase()}
+            </div>
+            <div className="hidden md:flex flex-col text-left">
+              <span className="text-xs font-medium text-[#1C1B18] leading-tight">
+                {user.full_name}
+              </span>
+              <span className="text-[10px] font-mono text-[#5C605C] leading-tight uppercase">
+                {user.role}
+              </span>
+            </div>
+            <button
+              type="button"
+              title="Sign out"
+              onClick={onLogout}
+              className="p-1.5 rounded-lg text-[#5C605C] hover:text-[#1C1B18] hover:bg-[#F4F4F0] transition-colors"
+            >
+              <LogOut className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+  );
+};
