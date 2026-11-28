@@ -330,23 +330,80 @@ export const IntegrationsView: React.FC<IntegrationsViewProps> = ({
             </div>
           )}
 
-          {/* Upcoming Phase Integrations Matrix */}
-          <div className="bg-white border border-[#E6E4DD] rounded-2xl p-6 space-y-3">
-            <h3 className="font-headline text-sm font-semibold text-[#1C1B18]">
-              External Data &amp; Delivery Adapters (Scheduled Phases)
-            </h3>
+          {/* Phase 3 Discovery & Verification Provider Vault */}
+          <div className="bg-white border border-[#E6E4DD] rounded-2xl p-6 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h3 className="font-headline text-sm font-semibold text-[#1C1B18]">
+                  Discovery &amp; Verification Vault (Phase 3 Active)
+                </h3>
+                <p className="text-xs text-[#5C605C] mt-0.5">
+                  OpenStreetMap Overpass &amp; Syntax/DNS-MX checks work free out of the box. Add optional API keys below to unlock paid enrichment &amp; search sources.
+                </p>
+              </div>
+              <span className="px-2.5 py-1 rounded-full text-[10px] font-mono bg-[#ECFDF5] text-[#065F46] shrink-0 self-start">
+                AES-256-GCM ENCRYPTED
+              </span>
+            </div>
+
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               {[
                 {
-                  name: 'Discovery Providers',
-                  desc: 'OpenStreetMap Overpass (free), Google Places API, Search APIs, Apollo.io',
-                  phase: 'Phase 3',
+                  provider: 'google_places',
+                  category: 'discovery' as const,
+                  name: 'Google Places API (New)',
+                  desc: 'Places Text Search v1 for local & B2B location discovery.',
                 },
                 {
-                  name: 'Contact Verification',
-                  desc: 'Syntax + DNS/MX checks (free) + optional Hunter.io / ZeroBounce verification',
-                  phase: 'Phase 3',
+                  provider: 'apollo',
+                  category: 'discovery' as const,
+                  name: 'Apollo.io API',
+                  desc: 'B2B organization & firmographic search with employee sizing.',
                 },
+                {
+                  provider: 'serper_search',
+                  category: 'discovery' as const,
+                  name: 'Serper Search API',
+                  desc: 'Google organic business search discovery adapter.',
+                },
+                {
+                  provider: 'hunter',
+                  category: 'verification' as const,
+                  name: 'Hunter.io API',
+                  desc: 'Domain email discovery & provider-level verification.',
+                },
+                {
+                  provider: 'zerobounce',
+                  category: 'verification' as const,
+                  name: 'ZeroBounce API',
+                  desc: 'Provider-level email deliverability verification.',
+                },
+              ].map((slot) => {
+                const saved = configs.find((c) => c.provider === slot.provider);
+                return (
+                  <ProviderKeySlotCard
+                    key={slot.provider}
+                    projectId={activeProject.id}
+                    slot={slot}
+                    saved={saved}
+                    onChanged={async () => {
+                      const next = await api.listIntegrations(activeProject.id);
+                      setConfigs(next);
+                      onUpdated();
+                    }}
+                  />
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Upcoming Phase Integrations Matrix */}
+          <div className="bg-white border border-[#E6E4DD] rounded-2xl p-6 space-y-3">
+            <h3 className="font-headline text-sm font-semibold text-[#1C1B18]">
+              Outreach Delivery Adapters (Scheduled Phase 5)
+            </h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              {[
                 {
                   name: 'Gmail & Outlook OAuth2',
                   desc: 'Official Google Workspace & Microsoft Graph APIs with approval gates',
@@ -376,5 +433,109 @@ export const IntegrationsView: React.FC<IntegrationsViewProps> = ({
         </div>
       </div>
     </div>
+  );
+};
+
+const ProviderKeySlotCard: React.FC<{
+  projectId: string;
+  slot: {
+    provider: string;
+    category: 'discovery' | 'verification';
+    name: string;
+    desc: string;
+  };
+  saved?: IntegrationConfig;
+  onChanged: () => Promise<void>;
+}> = ({ projectId, slot, saved, onChanged }) => {
+  const [keyDraft, setKeyDraft] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [statusMsg, setStatusMsg] = useState<string | null>(null);
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!keyDraft.trim()) return;
+    setBusy(true);
+    setStatusMsg(null);
+    try {
+      await api.upsertIntegration(projectId, slot.provider, {
+        category: slot.category,
+        display_name: slot.name,
+        api_key: keyDraft.trim(),
+        config_json: {},
+        is_active: true,
+      });
+      setKeyDraft('');
+      setStatusMsg('Encrypted & saved');
+      await onChanged();
+    } catch {
+      setStatusMsg('Save failed');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleRemove = async () => {
+    setBusy(true);
+    setStatusMsg(null);
+    try {
+      await api.deleteIntegration(projectId, slot.provider);
+      setStatusMsg('Key removed');
+      await onChanged();
+    } catch {
+      setStatusMsg('Remove failed');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <form
+      onSubmit={handleSave}
+      className="p-3.5 rounded-xl bg-[#FAF9F6] border border-[#E6E4DD] space-y-2.5"
+    >
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <span className="font-semibold text-[#1C1B18] block">{slot.name}</span>
+          <span className="text-[11px] text-[#5C605C]">{slot.desc}</span>
+        </div>
+        {saved?.has_api_key ? (
+          <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-[#ECFDF5] text-[#065F46] shrink-0">
+            {saved.masked_api_key || 'SET'}
+          </span>
+        ) : (
+          <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-[#EDEEEA] text-[#5C605C] shrink-0">
+            OPTIONAL
+          </span>
+        )}
+      </div>
+
+      <div className="flex items-center gap-1.5">
+        <input
+          type="password"
+          value={keyDraft}
+          onChange={(e) => setKeyDraft(e.target.value)}
+          placeholder={saved?.has_api_key ? 'Replace encrypted API key...' : 'Paste API key...'}
+          className="flex-1 min-w-0 h-8 px-2.5 rounded-lg bg-white border border-[#E6E4DD] text-[11px] font-mono text-[#1C1B18] focus:outline-none focus:border-[#1C1B18]"
+        />
+        <button
+          type="submit"
+          disabled={busy || !keyDraft.trim()}
+          className="h-8 px-3 rounded-lg bg-[#1C1B18] text-white text-[11px] font-medium hover:bg-[#33322D] disabled:opacity-40 shrink-0"
+        >
+          Save
+        </button>
+        {saved?.has_api_key && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void handleRemove()}
+            className="h-8 px-2.5 rounded-lg border border-[#E6E4DD] bg-white text-[11px] text-[#991B1B] hover:bg-[#FEF2F2] shrink-0"
+          >
+            Clear
+          </button>
+        )}
+      </div>
+      {statusMsg && <p className="text-[10px] font-mono text-[#5C605C]">{statusMsg}</p>}
+    </form>
   );
 };

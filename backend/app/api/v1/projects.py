@@ -12,6 +12,7 @@ from app.api.deps import get_current_user, get_project_with_access, require_proj
 from app.core.database import get_db
 from app.core.ssrf import UnsafeURLError, validate_public_http_url
 from app.models.intelligence import IdealCustomerProfile, WebsiteAnalysis
+from app.models.leads import Contact, Lead, LeadScore
 from app.models.platform import IntegrationConfig
 from app.models.project import DEFAULT_SCORING_WEIGHTS, Project, ProjectMember
 from app.models.user import User
@@ -309,16 +310,42 @@ def get_project_summary_analytics(
         else ("in_review" if latest_icp else "pending")
     )
 
+    leads_count = db.execute(
+        select(func.count()).select_from(Lead).where(Lead.project_id == project.id)
+    ).scalar_one()
+    qualified_count = db.execute(
+        select(func.count())
+        .select_from(LeadScore)
+        .where(
+            LeadScore.project_id == project.id,
+            LeadScore.priority.in_(["high", "medium"]),
+        )
+    ).scalar_one()
+    verified_contacts_count = db.execute(
+        select(func.count())
+        .select_from(Contact)
+        .where(
+            Contact.project_id == project.id,
+            Contact.verification_status.in_(
+                ["domain_checked", "provider_verified", "delivery_confirmed"]
+            ),
+        )
+    ).scalar_one()
+    enriched_count = db.execute(
+        select(func.count())
+        .select_from(Lead)
+        .where(Lead.project_id == project.id, Lead.enrichment_status == "enriched")
+    ).scalar_one()
+
     return ProjectSummaryAnalytics(
         project_id=project.id,
         total_projects=total_projects,
         active_projects=active_projects,
         archived_projects=archived_projects,
         configured_integrations=configured_integrations,
-        # Strict honesty: zero fabricated metrics; real counts populated in Phases 3-6
-        leads_discovered=0,
-        qualified_leads=0,
-        verified_contacts=0,
+        leads_discovered=leads_count,
+        qualified_leads=qualified_count,
+        verified_contacts=verified_contacts_count,
         opportunities_detected=0,
         pitches_generated=0,
         active_campaigns=0,
@@ -330,8 +357,10 @@ def get_project_summary_analytics(
             "business_description": "completed" if has_business_input else "pending",
             "website_intelligence": website_intel_status,
             "ideal_customer_profile": icp_status,
-            "lead_discovery": "upcoming_phase_3",
-            "lead_enrichment": "upcoming_phase_3",
+            "lead_discovery": "completed" if leads_count > 0 else "pending",
+            "lead_enrichment": "completed"
+            if enriched_count > 0
+            else ("pending" if leads_count > 0 else "pending"),
             "opportunity_analysis": "upcoming_phase_4",
             "pitch_studio": "upcoming_phase_4",
             "outreach_campaigns": "upcoming_phase_5",

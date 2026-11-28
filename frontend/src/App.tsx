@@ -2,8 +2,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, clearTokens, getStoredTokens, setUnauthorizedHandler } from './api/client';
 import { AuthScreen } from './components/AuthScreen';
 import { DashboardView } from './components/DashboardView';
+import { DiscoveryView } from './components/DiscoveryView';
 import { IntegrationsView } from './components/IntegrationsView';
 import { IntelligenceView } from './components/IntelligenceView';
+import { LeadsView } from './components/LeadsView';
 import { ProjectModal } from './components/ProjectModal';
 import { ProjectsView } from './components/ProjectsView';
 import { SettingsView } from './components/SettingsView';
@@ -252,18 +254,14 @@ export function App() {
           )}
 
           {section === 'lead-discovery' && (
-            <UpcomingPhaseView
-              title="Lead Discovery Engine"
-              phaseLabel="Phase 3"
-              description="Discover 20+ real businesses per run from OpenStreetMap, Google Places, Search APIs, Apollo.io, or CSV imports grounded strictly in your approved ICP."
-              deliverables={[
-                'Pluggable DiscoveryProvider adapters (OSM, Google Places, Search, Apollo)',
-                'ICP-driven search planning with pagination & deduplication',
-                'Rate limiting, retry backoff, and source URL attribution',
-                'Target 20-lead validation runs without invented business fields',
-              ]}
+            <DiscoveryView
               activeProject={activeProject}
               onNavigate={setSection}
+              onDiscoveryComplete={async () => {
+                if (activeProject) {
+                  await refreshAnalytics(activeProject.id);
+                }
+              }}
             />
           )}
 
@@ -284,18 +282,15 @@ export function App() {
           )}
 
           {section === 'lead-database' && (
-            <UpcomingPhaseView
-              title="Lead CRM, Enrichment & Verification"
-              phaseLabel="Phases 3 & 5"
-              description="Manage discovered companies, 6-state contact verification statuses, 0–100 scoring breakdowns, notes, reminders, Table & Kanban views."
-              deliverables={[
-                'Public page contact extraction & 6-state email verification tracking',
-                'Configurable 0–100 lead scoring weights & rationale',
-                '10-stage pipeline across Table and Kanban views',
-                'CSV, styled XLSX, PDF, and JSON exports',
-              ]}
+            <LeadsView
               activeProject={activeProject}
               onNavigate={setSection}
+              onLeadsUpdated={async () => {
+                if (activeProject) {
+                  await refreshProjects(activeProject.id);
+                  await refreshAnalytics(activeProject.id);
+                }
+              }}
             />
           )}
 

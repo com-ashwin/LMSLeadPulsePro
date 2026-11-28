@@ -1,6 +1,14 @@
 """SQLAlchemy model registry for Alembic and application imports."""
 
 from app.models.intelligence import IdealCustomerProfile, WebsiteAnalysis
+from app.models.leads import (
+    Contact,
+    DecisionMaker,
+    DiscoveryRun,
+    EvidenceRecord,
+    Lead,
+    LeadScore,
+)
 from app.models.platform import AuditLog, BackgroundJob, IntegrationConfig
 from app.models.project import DEFAULT_SCORING_WEIGHTS, Project, ProjectMember
 from app.models.user import User
@@ -15,4 +23,10 @@ __all__ = [
     "AuditLog",
     "WebsiteAnalysis",
     "IdealCustomerProfile",
+    "DiscoveryRun",
+    "Lead",
+    "Contact",
+    "DecisionMaker",
+    "EvidenceRecord",
+    "LeadScore",
 ]

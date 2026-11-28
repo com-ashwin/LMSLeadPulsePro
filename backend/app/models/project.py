@@ -81,6 +81,10 @@ class Project(Base):
     icps = relationship(
         "IdealCustomerProfile", back_populates="project", cascade="all, delete-orphan"
     )
+    discovery_runs = relationship(
+        "DiscoveryRun", back_populates="project", cascade="all, delete-orphan"
+    )
+    leads = relationship("Lead", back_populates="project", cascade="all, delete-orphan")
 
 
 class ProjectMember(Base):

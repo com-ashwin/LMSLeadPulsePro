@@ -208,3 +208,144 @@ export interface IdealCustomerProfile {
   created_at: string;
   updated_at: string;
 }
+
+export interface DiscoveryProviderCatalogItem {
+  id: string;
+  name: string;
+  mode: string;
+  requires_api_key: boolean;
+  note: string;
+}
+
+export interface DiscoveryRun {
+  id: string;
+  project_id: string;
+  icp_id: string | null;
+  provider: string;
+  query_params: Record<string, unknown>;
+  target_count: number;
+  found_count: number;
+  deduped_count: number;
+  status: string;
+  warnings: string[];
+  error_message: string | null;
+  started_at: string;
+  finished_at: string | null;
+  created_at: string;
+}
+
+export interface Contact {
+  id: string;
+  lead_id: string;
+  contact_type: 'email' | 'phone' | 'social' | string;
+  value: string;
+  label: string;
+  verification_status:
+    | 'discovered'
+    | 'syntax_checked'
+    | 'domain_checked'
+    | 'provider_verified'
+    | 'delivery_confirmed'
+    | 'unknown'
+    | string;
+  mx_valid: boolean | null;
+  source_url: string | null;
+  provider_name: string;
+  verified_at: string | null;
+  metadata_json: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface DecisionMaker {
+  id: string;
+  lead_id: string;
+  full_name: string;
+  role_title: string;
+  profile_url: string | null;
+  source_url: string | null;
+  confidence: string;
+  verified_fact: boolean;
+  created_at: string;
+}
+
+export interface EvidenceRecord {
+  id: string;
+  lead_id: string;
+  entity_type: string;
+  fact_type: string;
+  fact_classification: string;
+  source_url: string | null;
+  snippet: string;
+  observed_at: string;
+}
+
+export interface ScoreCriterionBreakdown {
+  criterion: string;
+  label: string;
+  weight: number;
+  earned_points: number;
+  status: string;
+  reason: string;
+}
+
+export interface LeadScore {
+  id: string;
+  lead_id: string;
+  overall_score: number;
+  priority: 'high' | 'medium' | 'low' | string;
+  criteria_breakdown: ScoreCriterionBreakdown[];
+  weights_snapshot: Record<string, number>;
+  explanation: string;
+  potential_opportunity: string;
+  scored_at: string;
+}
+
+export interface Lead {
+  id: string;
+  project_id: string;
+  discovery_run_id: string | null;
+  company_name: string;
+  website_url: string | null;
+  domain: string | null;
+  industry: string;
+  category: string;
+  location_full: string;
+  city: string;
+  state: string;
+  country: string;
+  description: string;
+  company_size: string | null;
+  source_provider: string;
+  source_url: string | null;
+  pipeline_stage: string;
+  enrichment_status: string;
+  enrichment_warnings: string[];
+  enriched_at: string | null;
+  created_at: string;
+  contacts: Contact[];
+  decision_makers: DecisionMaker[];
+  evidence_records: EvidenceRecord[];
+  score: LeadScore | null;
+}
+
+export interface LeadListResponse {
+  items: Lead[];
+  total: number;
+}
+
+export interface BatchEnrichResponse {
+  processed: number;
+  contacts_verified: number;
+  warnings_count: number;
+}
+
+export interface ScoringWeights {
+  icp_match: number;
+  industry_relevance: number;
+  business_compatibility: number;
+  opportunity_strength: number;
+  company_size_compatibility: number;
+  geographic_compatibility: number;
+  contact_availability: number;
+  data_confidence: number;
+}

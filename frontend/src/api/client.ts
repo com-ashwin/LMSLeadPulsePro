@@ -3,12 +3,19 @@ import type {
   AITestResult,
   AuditLog,
   BackgroundJob,
+  BatchEnrichResponse,
+  Contact,
+  DiscoveryProviderCatalogItem,
+  DiscoveryRun,
   HealthStatus,
   IdealCustomerProfile,
   IntegrationConfig,
+  Lead,
+  LeadListResponse,
   Project,
   ProjectPayload,
   ProjectSummaryAnalytics,
+  ScoringWeights,
   TokenPairResponse,
   User,
   WebsiteAnalysis,
@@ -238,5 +245,82 @@ export const api = {
     request<IdealCustomerProfile>(`/projects/${projectId}/icps/${icpId}`, {
       method: 'PATCH',
       body: JSON.stringify(payload),
+    }),
+
+  getDiscoveryProviders: () =>
+    request<DiscoveryProviderCatalogItem[]>('/discovery/providers'),
+
+  createDiscoveryRun: (
+    projectId: string,
+    payload: {
+      provider: string;
+      industry?: string | null;
+      location?: string | null;
+      business_category?: string | null;
+      company_size?: string | null;
+      keywords?: string[];
+      target_count?: number;
+      csv_rows?: Record<string, unknown>[];
+    },
+  ) =>
+    request<DiscoveryRun>(`/projects/${projectId}/discovery/runs`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  listDiscoveryRuns: (projectId: string) =>
+    request<DiscoveryRun[]>(`/projects/${projectId}/discovery/runs`),
+
+  listLeads: (
+    projectId: string,
+    params?: {
+      search?: string;
+      priority?: string;
+      stage?: string;
+      limit?: number;
+      offset?: number;
+    },
+  ) => {
+    const qs = new URLSearchParams();
+    if (params?.search) qs.set('search', params.search);
+    if (params?.priority && params.priority !== 'all') qs.set('priority', params.priority);
+    if (params?.stage && params.stage !== 'all') qs.set('stage', params.stage);
+    if (params?.limit !== undefined) qs.set('limit', String(params.limit));
+    if (params?.offset !== undefined) qs.set('offset', String(params.offset));
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return request<LeadListResponse>(`/projects/${projectId}/leads${suffix}`);
+  },
+
+  getLeadDetail: (projectId: string, leadId: string) =>
+    request<Lead>(`/projects/${projectId}/leads/${leadId}`),
+
+  enrichLead: (projectId: string, leadId: string, verifyContacts = true) =>
+    request<Lead>(`/projects/${projectId}/leads/${leadId}/enrich?verify_contacts=${verifyContacts}`, {
+      method: 'POST',
+    }),
+
+  batchEnrichLeads: (
+    projectId: string,
+    payload: { lead_ids?: string[]; limit?: number; verify_contacts?: boolean },
+  ) =>
+    request<BatchEnrichResponse>(`/projects/${projectId}/leads/batch-enrich`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  verifyContact: (projectId: string, contactId: string) =>
+    request<Contact>(`/projects/${projectId}/contacts/${contactId}/verify`, {
+      method: 'POST',
+    }),
+
+  updateScoringWeights: (projectId: string, weights: ScoringWeights) =>
+    request<ScoringWeights>(`/projects/${projectId}/scoring-weights`, {
+      method: 'PUT',
+      body: JSON.stringify(weights),
+    }),
+
+  recalculateScores: (projectId: string) =>
+    request<{ recalculated: number }>(`/projects/${projectId}/leads/recalculate-scores`, {
+      method: 'POST',
     }),
 };
