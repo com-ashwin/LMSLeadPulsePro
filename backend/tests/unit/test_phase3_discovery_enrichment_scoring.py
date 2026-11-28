@@ -52,6 +52,48 @@ async def test_osm_provider_discovers_20_businesses() -> None:
     assert res.businesses[0].source_url == "https://www.openstreetmap.org/node/1001"
 
 
+async def test_osm_provider_falls_back_to_photon_when_overpass_fails() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        url = str(request.url)
+        if "nominatim.openstreetmap.org" in url:
+            return httpx.Response(
+                200,
+                json=[{"lat": "19.076", "lon": "72.877", "boundingbox": ["18.9", "19.2", "72.7", "73.0"]}],
+            )
+        if "overpass" in url:
+            return httpx.Response(502, text="Bad Gateway")
+        if "photon.komoot.io" in url:
+            return httpx.Response(
+                200,
+                json={
+                    "features": [
+                        {
+                            "properties": {
+                                "name": "Grand Mumbai Events Hall",
+                                "osm_id": 55501,
+                                "osm_type": "W",
+                                "osm_key": "amenity",
+                                "osm_value": "events_venue",
+                                "city": "Mumbai",
+                                "state": "Maharashtra",
+                                "country": "India",
+                            }
+                        }
+                    ]
+                },
+            )
+        return httpx.Response(404)
+
+    provider = OpenStreetMapProvider(transport=httpx.MockTransport(handler))
+    res = await provider.discover(
+        DiscoveryQuery(industry="Event Management", location="Mumbai", target_count=5)
+    )
+    assert len(res.businesses) == 1
+    assert res.businesses[0].company_name == "Grand Mumbai Events Hall"
+    assert res.businesses[0].source_url == "https://www.openstreetmap.org/way/55501"
+    assert any("Photon OpenStreetMap" in w for w in res.warnings)
+
+
 async def test_google_places_provider_pagination() -> None:
     calls = 0
 

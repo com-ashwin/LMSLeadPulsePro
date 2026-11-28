@@ -419,7 +419,7 @@ export const DiscoveryView: React.FC<DiscoveryViewProps> = ({
           </div>
 
           {providerMissingKey && (
-            <div className="rounded-xl border border-[#F59E0B]/40 bg-[#FFFBEB] p-3.5 flex items-center justify-between gap-3">
+            <div className="rounded-xl border border-[#F59E0B]/40 bg-[#FFFBEB] p-3.5 flex flex-wrap items-center justify-between gap-3">
               <p className="text-xs text-[#92400E]">
                 <strong>{selectedProviderMeta?.name}</strong> requires an active discovery API key in your Project Vault.
               </p>

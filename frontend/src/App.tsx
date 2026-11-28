@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, clearTokens, getStoredTokens, setUnauthorizedHandler } from './api/client';
 import { AuthScreen } from './components/AuthScreen';
+import { AnalyticsView } from './components/AnalyticsView';
+import { CampaignsView } from './components/CampaignsView';
 import { DashboardView } from './components/DashboardView';
 import { DiscoveryView } from './components/DiscoveryView';
 import { IntegrationsView } from './components/IntegrationsView';
@@ -13,7 +15,6 @@ import { ProjectsView } from './components/ProjectsView';
 import { SettingsView } from './components/SettingsView';
 import { Sidebar } from './components/Sidebar';
 import { TopBar } from './components/TopBar';
-import { UpcomingPhaseView } from './components/UpcomingPhaseView';
 import type {
   HealthStatus,
   NavSection,
@@ -42,6 +43,7 @@ export function App() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingProject, setEditingProject] = useState<Project | null>(null);
   const [sessionNotice, setSessionNotice] = useState<string | null>(null);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   const refreshProjects = useCallback(async (preferredId?: string) => {
     const res = await api.listProjects('all');
@@ -175,7 +177,13 @@ export function App() {
 
   return (
     <div className="min-h-screen bg-[#FAF9F6] text-[#1C1B18]">
-      <Sidebar activeSection={section} onSelect={setSection} health={health} />
+      <Sidebar
+        activeSection={section}
+        onSelect={setSection}
+        health={health}
+        mobileOpen={mobileNavOpen}
+        onCloseMobile={() => setMobileNavOpen(false)}
+      />
       <TopBar
         projects={projects}
         activeProject={activeProject}
@@ -186,10 +194,11 @@ export function App() {
         }}
         user={user}
         onLogout={handleLogout}
+        onOpenMobileMenu={() => setMobileNavOpen(true)}
       />
 
-      <main className="pl-60 pt-16 min-h-screen">
-        <div className="max-w-[1480px] mx-auto p-6 md:p-8 lg:p-10">
+      <main className="pl-0 lg:pl-60 pt-16 min-h-screen w-full overflow-x-hidden">
+        <div className="max-w-[1480px] mx-auto p-4 sm:p-6 md:p-8 lg:p-10 min-w-0">
           {health?.database.persistent === false && (
             <div className="mb-6 px-4 py-3 rounded-xl bg-[#FFFBEB] border border-[#FCD34D] text-xs text-[#92400E]">
               <span className="font-semibold">Ephemeral Serverless Database Active:</span> Vercel is
@@ -323,35 +332,19 @@ export function App() {
           )}
 
           {section === 'campaigns' && (
-            <UpcomingPhaseView
-              title="Multi-Channel Outreach Campaigns"
-              phaseLabel="Phase 5"
-              description="Run manual copy/export outreach or OAuth2 Gmail & Outlook automated campaigns with explicit approval gates and suppression compliance."
-              deliverables={[
-                'Official Gmail & Microsoft Graph OAuth2 + SMTP connections',
-                'Preview-before-send & content-hash-bound approval controls',
-                'Daily sending caps, follow-up sequences & bounce/reply tracking',
-                'Signed one-click unsubscribe & suppression enforcement',
-              ]}
+            <CampaignsView
               activeProject={activeProject}
               onNavigate={setSection}
+              onCampaignsUpdated={async () => {
+                if (activeProject) {
+                  await refreshAnalytics(activeProject.id);
+                }
+              }}
             />
           )}
 
           {section === 'analytics' && (
-            <UpcomingPhaseView
-              title="Campaign & Conversion Analytics"
-              phaseLabel="Phase 6"
-              description="Track verified contacts, delivery rates, replies, meetings, and conversions by project, industry, location, and date range."
-              deliverables={[
-                'Real-data funnel metrics from discovery to conversion',
-                'Filterable by project, industry, location, campaign, and dates',
-                'Delivery, bounce, reply, and meeting conversion rates',
-                'Project-level & campaign-level PDF/CSV/XLSX reporting',
-              ]}
-              activeProject={activeProject}
-              onNavigate={setSection}
-            />
+            <AnalyticsView activeProject={activeProject} onNavigate={setSection} />
           )}
         </div>
       </main>

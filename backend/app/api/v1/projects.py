@@ -337,6 +337,7 @@ def get_project_summary_analytics(
         .where(Lead.project_id == project.id, Lead.enrichment_status == "enriched")
     ).scalar_one()
 
+    from app.models.crm_campaigns import Campaign, CampaignMessage
     from app.models.opportunities import Opportunity, Pitch
 
     opportunities_count = db.execute(
@@ -353,6 +354,41 @@ def get_project_summary_analytics(
         .where(Pitch.project_id == project.id, Pitch.status == "approved")
     ).scalar_one()
 
+    total_campaigns = db.execute(
+        select(func.count()).select_from(Campaign).where(Campaign.project_id == project.id)
+    ).scalar_one()
+    active_campaigns = db.execute(
+        select(func.count())
+        .select_from(Campaign)
+        .where(
+            Campaign.project_id == project.id,
+            Campaign.status.in_(["scheduled", "running", "pending_approval"]),
+        )
+    ).scalar_one()
+    emails_sent = db.execute(
+        select(func.count())
+        .select_from(CampaignMessage)
+        .where(
+            CampaignMessage.project_id == project.id,
+            CampaignMessage.status.in_(["sent", "delivered", "replied", "bounced"]),
+        )
+    ).scalar_one()
+    replies_received = db.execute(
+        select(func.count())
+        .select_from(CampaignMessage)
+        .where(CampaignMessage.project_id == project.id, CampaignMessage.status == "replied")
+    ).scalar_one()
+    meetings_scheduled = db.execute(
+        select(func.count())
+        .select_from(Lead)
+        .where(Lead.project_id == project.id, Lead.pipeline_stage == "meeting_scheduled")
+    ).scalar_one()
+    conversions = db.execute(
+        select(func.count())
+        .select_from(Lead)
+        .where(Lead.project_id == project.id, Lead.pipeline_stage == "converted")
+    ).scalar_one()
+
     return ProjectSummaryAnalytics(
         project_id=project.id,
         total_projects=total_projects,
@@ -364,11 +400,11 @@ def get_project_summary_analytics(
         verified_contacts=verified_contacts_count,
         opportunities_detected=opportunities_count,
         pitches_generated=pitches_count,
-        active_campaigns=0,
-        emails_sent=0,
-        replies_received=0,
-        meetings_scheduled=0,
-        conversions=0,
+        active_campaigns=active_campaigns,
+        emails_sent=emails_sent,
+        replies_received=replies_received,
+        meetings_scheduled=meetings_scheduled,
+        conversions=conversions,
         pipeline_stage_status={
             "business_description": "completed" if has_business_input else "pending",
             "website_intelligence": website_intel_status,
@@ -381,7 +417,11 @@ def get_project_summary_analytics(
             "pitch_studio": "completed"
             if approved_pitches_count > 0
             else ("in_review" if pitches_count > 0 else "pending"),
-            "outreach_campaigns": "upcoming_phase_5",
-            "conversion_tracking": "upcoming_phase_5",
+            "outreach_campaigns": "completed"
+            if emails_sent > 0
+            else ("in_review" if total_campaigns > 0 else "pending"),
+            "conversion_tracking": "completed"
+            if conversions > 0 or meetings_scheduled > 0
+            else ("in_review" if replies_received > 0 else "pending"),
         },
     )

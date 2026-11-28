@@ -378,6 +378,8 @@ export interface Lead {
   source_provider: string;
   source_url: string | null;
   pipeline_stage: string;
+  tags: string[];
+  assigned_to_user_id: string | null;
   enrichment_status: string;
   enrichment_warnings: string[];
   enriched_at: string | null;
@@ -471,3 +473,146 @@ export interface Pitch {
 }
 
 export type ExportFormat = 'csv' | 'xlsx' | 'pdf' | 'json';
+
+export type CRMStage =
+  | 'discovered'
+  | 'qualified'
+  | 'contact_identified'
+  | 'pitch_generated'
+  | 'contacted'
+  | 'follow_up_required'
+  | 'interested'
+  | 'meeting_scheduled'
+  | 'converted'
+  | 'lost';
+
+export interface LeadNote {
+  id: string;
+  project_id: string;
+  lead_id: string;
+  author_user_id: string | null;
+  note_type: 'note' | 'call' | 'email' | 'meeting' | 'status_change' | string;
+  content: string;
+  created_at: string;
+}
+
+export interface FollowUpReminder {
+  id: string;
+  project_id: string;
+  lead_id: string;
+  assigned_to_user_id: string | null;
+  title: string;
+  due_at: string;
+  is_completed: boolean;
+  completed_at: string | null;
+  created_at: string;
+}
+
+export interface SuppressionEntry {
+  id: string;
+  project_id: string | null;
+  email: string;
+  reason: string;
+  source: string;
+  created_at: string;
+}
+
+export interface CampaignMessage {
+  id: string;
+  campaign_id: string;
+  lead_id: string;
+  pitch_id: string | null;
+  step_number: number;
+  recipient_email: string;
+  subject_line: string;
+  body_rendered: string;
+  status: string;
+  provider_message_id: string | null;
+  sent_at: string | null;
+  replied_at: string | null;
+  bounced_at: string | null;
+  error_message: string | null;
+  created_at: string;
+}
+
+export interface Campaign {
+  id: string;
+  project_id: string;
+  name: string;
+  channel: string;
+  delivery_provider: 'gmail_oauth' | 'outlook_oauth' | 'smtp' | 'manual' | string;
+  status: string;
+  from_name: string;
+  from_email: string;
+  reply_to_email: string;
+  physical_postal_address: string;
+  daily_send_limit: number;
+  hourly_send_limit: number;
+  approval_content_hash: string | null;
+  approved_at: string | null;
+  scheduled_at: string | null;
+  started_at: string | null;
+  completed_at: string | null;
+  sequence_steps_json: Record<string, unknown>[];
+  notes: string;
+  created_at: string;
+  updated_at: string;
+  messages: CampaignMessage[];
+}
+
+export interface CampaignExecuteResponse {
+  campaign_id: string;
+  status: string;
+  sent_count: number;
+  skipped_suppressed: number;
+  failed_count: number;
+  warnings: string[];
+}
+
+export interface RetentionPolicy {
+  id: string;
+  project_id: string;
+  lead_retention_days: number;
+  audit_retention_days: number;
+  auto_purge_enabled: boolean;
+  dpdp_grievance_email: string;
+  last_purge_at: string | null;
+  updated_at: string;
+}
+
+export interface AnalyticsDashboard {
+  project_id: string;
+  total_projects: number;
+  leads_discovered: number;
+  qualified_leads: number;
+  high_priority_prospects: number;
+  verified_contacts: number;
+  opportunities_detected: number;
+  pitches_generated: number;
+  active_campaigns: number;
+  emails_sent: number;
+  emails_delivered: number;
+  emails_bounced: number;
+  delivery_rate_pct: number;
+  bounce_rate_pct: number;
+  replies_received: number;
+  reply_rate_pct: number;
+  interested_prospects: number;
+  meetings_scheduled: number;
+  conversions: number;
+  lost_opportunities: number;
+  pipeline_funnel: { stage: string; label: string; count: number }[];
+  score_distribution: { bucket: string; count: number }[];
+  industry_breakdown: { name: string; count: number }[];
+  location_breakdown: { name: string; count: number }[];
+  campaign_performance: {
+    id: string;
+    name: string;
+    status: string;
+    provider: string;
+    queued: number;
+    sent: number;
+    replied: number;
+    bounced: number;
+  }[];
+}

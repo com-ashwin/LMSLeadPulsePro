@@ -122,6 +122,8 @@ class LeadResponse(BaseModel):
     source_provider: str
     source_url: str | None
     pipeline_stage: str
+    tags: list[str] = Field(default_factory=list)
+    assigned_to_user_id: str | None = None
     enrichment_status: str
     enrichment_warnings: list[str]
     enriched_at: datetime | None

@@ -20,8 +20,8 @@ const STEPS: {
   { key: 'lead_enrichment', title: '5. Enrichment', subtitle: 'Verify & score leads', target: 'lead-database' },
   { key: 'opportunity_analysis', title: '6. Opportunities', subtitle: 'Site & UX signals', target: 'opportunity-intelligence' },
   { key: 'pitch_studio', title: '7. Pitch Studio', subtitle: '8 tones × 7 formats', target: 'pitch-studio' },
-  { key: 'outreach_campaigns', title: '8. Outreach', subtitle: 'Phase 5 sequences', target: 'campaigns' },
-  { key: 'conversion_tracking', title: '9. Conversion', subtitle: 'Phase 5 CRM', target: 'analytics' },
+  { key: 'outreach_campaigns', title: '8. Outreach', subtitle: 'Approval & sequences', target: 'campaigns' },
+  { key: 'conversion_tracking', title: '9. Conversion', subtitle: 'Analytics & DPDP', target: 'analytics' },
 ];
 
 export const PipelineStepper: React.FC<PipelineStepperProps> = ({ stageStatus = {}, onNavigate }) => {
@@ -50,44 +50,42 @@ export const PipelineStepper: React.FC<PipelineStepperProps> = ({ stageStatus = 
         </div>
       </div>
 
-      <div className="overflow-x-auto pb-1">
-        <div className="min-w-[880px] grid grid-cols-9 gap-2">
-          {STEPS.map((step, index) => {
-            const st = stageStatus[step.key] ?? 'pending';
-            const done = st === 'completed';
-            return (
-              <button
-                key={step.key}
-                type="button"
-                onClick={() => onNavigate(step.target)}
-                className={`group flex flex-col items-start text-left transition-opacity ${
-                  done ? 'opacity-100' : 'opacity-75 hover:opacity-100'
-                }`}
-              >
-                <div className="flex items-center w-full mb-2">
-                  <span
-                    className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-mono z-10 border ${
-                      done
-                        ? 'bg-[#E6F4EE] border-[#A7DFC8] text-[#006D4B]'
-                        : 'bg-[#F4F4F0] border-[#E6E4DD] text-[#5C605C]'
-                    }`}
-                  >
-                    {done ? <Check className="w-3.5 h-3.5" /> : index + 1}
-                  </span>
-                  {index < STEPS.length - 1 && (
-                    <div className="h-[2px] flex-1 bg-[#E6E4DD] -ml-0.5" />
-                  )}
-                </div>
-                <span className="text-[11px] font-medium text-[#1C1B18] truncate w-full group-hover:text-[#0053DC]">
-                  {step.title}
+      <div className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-9 gap-3 lg:gap-2">
+        {STEPS.map((step, index) => {
+          const st = stageStatus[step.key] ?? 'pending';
+          const done = st === 'completed';
+          return (
+            <button
+              key={step.key}
+              type="button"
+              onClick={() => onNavigate(step.target)}
+              className={`group flex flex-col items-start text-left min-w-0 transition-opacity ${
+                done ? 'opacity-100' : 'opacity-75 hover:opacity-100'
+              }`}
+            >
+              <div className="flex items-center w-full mb-1.5 sm:mb-2">
+                <span
+                  className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-mono z-10 border shrink-0 ${
+                    done
+                      ? 'bg-[#E6F4EE] border-[#A7DFC8] text-[#006D4B]'
+                      : 'bg-[#F4F4F0] border-[#E6E4DD] text-[#5C605C]'
+                  }`}
+                >
+                  {done ? <Check className="w-3.5 h-3.5" /> : index + 1}
                 </span>
-                <span className="text-[10px] text-[#5C605C] truncate w-full">
-                  {done ? 'Ready' : step.subtitle}
-                </span>
-              </button>
-            );
-          })}
-        </div>
+                {index < STEPS.length - 1 && (
+                  <div className="hidden lg:block h-[2px] flex-1 bg-[#E6E4DD] -ml-0.5" />
+                )}
+              </div>
+              <span className="text-[11px] font-medium text-[#1C1B18] truncate w-full group-hover:text-[#0053DC]">
+                {step.title}
+              </span>
+              <span className="text-[10px] text-[#5C605C] truncate w-full">
+                {done ? 'Ready' : step.subtitle}
+              </span>
+            </button>
+          );
+        })}
       </div>
     </div>
   );

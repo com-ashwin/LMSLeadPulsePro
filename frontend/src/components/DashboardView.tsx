@@ -54,10 +54,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       {/* Editorial Header */}
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
         <div className="space-y-1.5 max-w-2xl">
-          <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[#EDEEEA] text-[#1C1B18]">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[#EDEEEA] text-[#1C1B18] whitespace-nowrap">
               <span className="w-1.5 h-1.5 rounded-full bg-[#006D4B]" />
-              Phase 1 Foundation Active
+              V1.0 Full Pipeline Active
             </span>
             <span className="text-xs font-mono text-[#5C605C]">
               Multi-Project Isolation &amp; Cloud LLM Hub
@@ -258,8 +258,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <div className="p-3.5 rounded-xl bg-[#FAF9F6] border border-[#E6E4DD] flex items-start gap-2.5">
               <ShieldCheck className="w-4 h-4 text-[#006D4B] shrink-0 mt-0.5" />
               <p className="text-[#5C605C] leading-relaxed">
-                Phase 2 will activate automated website crawling, structured business intelligence,
-                and editable ICP generation on top of your saved project workspace.
+                Phases 1–6 active: Website Intel, Lead Discovery, Opportunities, 8x7 Pitch Studio, CRM, Approved Outreach Campaigns, and India DPDP Analytics.
               </p>
             </div>
           </div>

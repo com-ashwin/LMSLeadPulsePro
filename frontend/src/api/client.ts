@@ -1,9 +1,12 @@
 import type {
   AIProviderCatalogItem,
   AITestResult,
+  AnalyticsDashboard,
   AuditLog,
   BackgroundJob,
   BatchEnrichResponse,
+  Campaign,
+  CampaignExecuteResponse,
   Contact,
   DatabaseOverview,
   DatabaseSelectResponse,
@@ -11,18 +14,22 @@ import type {
   DiscoveryProviderCatalogItem,
   DiscoveryRun,
   ExportFormat,
+  FollowUpReminder,
   HealthStatus,
   IdealCustomerProfile,
   IntegrationConfig,
   Lead,
   LeadListResponse,
+  LeadNote,
   Opportunity,
   Pitch,
   PitchCatalog,
   Project,
   ProjectPayload,
   ProjectSummaryAnalytics,
+  RetentionPolicy,
   ScoringWeights,
+  SuppressionEntry,
   TokenPairResponse,
   User,
   WebsiteAnalysis,
@@ -480,4 +487,171 @@ export const api = {
     anchor.remove();
     URL.revokeObjectURL(url);
   },
+
+  updateLeadCrm: (
+    projectId: string,
+    leadId: string,
+    payload: { pipeline_stage?: string; tags?: string[]; assigned_to_user_id?: string | null },
+  ) =>
+    request<Lead>(`/projects/${projectId}/leads/${leadId}/crm`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+
+  listLeadNotes: (projectId: string, leadId: string) =>
+    request<LeadNote[]>(`/projects/${projectId}/leads/${leadId}/notes`),
+
+  addLeadNote: (
+    projectId: string,
+    leadId: string,
+    payload: { note_type: string; content: string },
+  ) =>
+    request<LeadNote>(`/projects/${projectId}/leads/${leadId}/notes`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  listReminders: (projectId: string, leadId?: string) =>
+    request<FollowUpReminder[]>(
+      `/projects/${projectId}/reminders${leadId ? `?lead_id=${leadId}` : ''}`,
+    ),
+
+  createReminder: (
+    projectId: string,
+    payload: { lead_id: string; title: string; due_at: string },
+  ) =>
+    request<FollowUpReminder>(`/projects/${projectId}/reminders`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  updateReminder: (
+    projectId: string,
+    reminderId: string,
+    payload: { is_completed?: boolean; title?: string },
+  ) =>
+    request<FollowUpReminder>(`/projects/${projectId}/reminders/${reminderId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+
+  deleteReminder: (projectId: string, reminderId: string) =>
+    request<void>(`/projects/${projectId}/reminders/${reminderId}`, { method: 'DELETE' }),
+
+  listSuppression: (projectId: string) =>
+    request<SuppressionEntry[]>(`/projects/${projectId}/suppression`),
+
+  addSuppression: (
+    projectId: string,
+    payload: { email: string; reason: string; scope: 'project' | 'global' },
+  ) =>
+    request<SuppressionEntry>(`/projects/${projectId}/suppression`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  deleteSuppression: (projectId: string, entryId: string) =>
+    request<void>(`/projects/${projectId}/suppression/${entryId}`, { method: 'DELETE' }),
+
+  listCampaigns: (projectId: string) =>
+    request<Campaign[]>(`/projects/${projectId}/campaigns`),
+
+  createCampaign: (
+    projectId: string,
+    payload: {
+      name: string;
+      channel: 'email' | 'manual';
+      delivery_provider: 'gmail_oauth' | 'outlook_oauth' | 'smtp' | 'manual';
+      from_name?: string;
+      from_email?: string;
+      reply_to_email?: string;
+      physical_postal_address?: string;
+      daily_send_limit?: number;
+      hourly_send_limit?: number;
+      lead_ids?: string[];
+      use_approved_pitches?: boolean;
+      fallback_subject?: string;
+      fallback_body?: string;
+      notes?: string;
+    },
+  ) =>
+    request<Campaign>(`/projects/${projectId}/campaigns`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  updateCampaign: (projectId: string, campaignId: string, payload: Partial<Campaign>) =>
+    request<Campaign>(`/projects/${projectId}/campaigns/${campaignId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+
+  requestCampaignApproval: (projectId: string, campaignId: string) =>
+    request<Campaign>(`/projects/${projectId}/campaigns/${campaignId}/request-approval`, {
+      method: 'POST',
+    }),
+
+  approveCampaign: (projectId: string, campaignId: string) =>
+    request<Campaign>(`/projects/${projectId}/campaigns/${campaignId}/approve`, {
+      method: 'POST',
+    }),
+
+  pauseCampaign: (projectId: string, campaignId: string) =>
+    request<Campaign>(`/projects/${projectId}/campaigns/${campaignId}/pause`, {
+      method: 'POST',
+    }),
+
+  executeCampaign: (projectId: string, campaignId: string) =>
+    request<CampaignExecuteResponse>(`/projects/${projectId}/campaigns/${campaignId}/execute`, {
+      method: 'POST',
+    }),
+
+  markCampaignMessageStatus: (projectId: string, messageId: string, status: string) =>
+    request<Campaign>(`/projects/${projectId}/campaigns/messages/${messageId}/status`, {
+      method: 'POST',
+      body: JSON.stringify({ status }),
+    }),
+
+  getAnalyticsDashboard: (
+    projectId: string,
+    params?: { industry?: string; location?: string; campaign_id?: string },
+  ) => {
+    const qs = new URLSearchParams();
+    if (params?.industry && params.industry !== 'all') qs.set('industry', params.industry);
+    if (params?.location && params.location !== 'all') qs.set('location', params.location);
+    if (params?.campaign_id && params.campaign_id !== 'all') qs.set('campaign_id', params.campaign_id);
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return request<AnalyticsDashboard>(`/projects/${projectId}/analytics/dashboard${suffix}`);
+  },
+
+  getRetentionPolicy: (projectId: string) =>
+    request<RetentionPolicy>(`/projects/${projectId}/compliance/retention`),
+
+  updateRetentionPolicy: (
+    projectId: string,
+    payload: {
+      lead_retention_days: number;
+      audit_retention_days: number;
+      auto_purge_enabled: boolean;
+      dpdp_grievance_email: string;
+    },
+  ) =>
+    request<RetentionPolicy>(`/projects/${projectId}/compliance/retention`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+
+  runRetentionSweep: (projectId: string) =>
+    request<{ purged_leads: number; purged_audit_logs: number }>(
+      `/projects/${projectId}/compliance/retention-sweep`,
+      { method: 'POST' },
+    ),
+
+  eraseLeadDPDP: (projectId: string, leadId: string, suppressFuture = true) =>
+    request<{ erased: number; suppressed_emails: number }>(
+      `/projects/${projectId}/compliance/erase-lead/${leadId}?suppress_future_emails=${suppressFuture}`,
+      { method: 'POST' },
+    ),
+
+  exportMyDPDPData: () => request<Record<string, unknown>>('/auth/me/data-export'),
 };

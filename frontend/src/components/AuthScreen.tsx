@@ -45,7 +45,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated, session
   return (
     <div className="min-h-screen bg-[#FAF9F6] flex flex-col lg:flex-row">
       {/* Left Editorial Column */}
-      <div className="relative lg:w-[54%] px-8 py-8 lg:px-14 lg:py-10 flex flex-col justify-between overflow-hidden border-b lg:border-b-0 lg:border-r border-[#E6E4DD] bg-white">
+      <div className="relative lg:w-[54%] px-5 py-7 sm:px-8 sm:py-8 lg:px-14 lg:py-10 flex flex-col justify-between overflow-hidden border-b lg:border-b-0 lg:border-r border-[#E6E4DD] bg-white">
         <div
           className="pointer-events-none absolute -top-24 left-0 right-0 h-80 opacity-65"
           style={{
@@ -61,8 +61,8 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated, session
             <span className="font-headline font-semibold text-lg tracking-tight text-[#1C1B18]">
               LeadPulse
             </span>
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-medium bg-[#EDEEEA] text-[#5C605C]">
-              v0.1 Workspace
+            <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-medium bg-[#ECFDF5] text-[#065F46]">
+              V1.0 Workspace
             </span>
           </div>
 
@@ -108,8 +108,8 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated, session
       </div>
 
       {/* Right Auth Form Column */}
-      <div className="flex-1 flex items-center justify-center px-6 py-12">
-        <div className="w-full max-w-md bg-white border border-[#E6E4DD] rounded-2xl p-8 shadow-[0_1px_12px_rgba(28,27,24,0.04)]">
+      <div className="flex-1 flex items-center justify-center px-4 sm:px-6 py-8 sm:py-12">
+        <div className="w-full max-w-md bg-white border border-[#E6E4DD] rounded-2xl p-6 sm:p-8 shadow-[0_1px_12px_rgba(28,27,24,0.04)]">
           <div className="flex items-center gap-1 p-1 rounded-full bg-[#F4F4F0] mb-7">
             <button
               type="button"

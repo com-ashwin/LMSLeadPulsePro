@@ -80,7 +80,6 @@ def _build_heuristic_output(data: WebsiteIntelligenceInput, reason: str = "heuri
     if not summary_parts:
         summary_parts.append(f"Business profile for {data.project_name}.")
 
-    page_types = sorted({p.page_type for p in pages})
     business_model = "B2B Software / Services"
     if any(p.page_type == "pricing" for p in pages) or "saas" in combined.lower() or "subscription" in combined.lower():
         business_model = "B2B SaaS / Subscription (inferred from pricing/SaaS signals)"
@@ -97,6 +96,11 @@ def _build_heuristic_output(data: WebsiteIntelligenceInput, reason: str = "heuri
     if data.niche_hint and data.niche_hint not in industries:
         industries.append(data.niche_hint)
 
+    keywords = _extract_keywords_deterministic(combined, limit=12)
+    segments = [s for s in ([data.niche_hint] + industries) if s] or [
+        f"{kw.title()} Organizations" for kw in keywords[:3]
+    ]
+
     return WebsiteIntelligenceOutput(
         summary=" ".join(summary_parts)[:1200],
         business_model=business_model,
@@ -112,9 +116,8 @@ def _build_heuristic_output(data: WebsiteIntelligenceInput, reason: str = "heuri
             else []
         ),
         industries_served=industries,
-        keywords=_extract_keywords_deterministic(combined, limit=12),
-        customer_segments=[f"Companies matching {pt} offerings" for pt in page_types[:3]]
-        or ([data.niche_hint] if data.niche_hint else []),
+        keywords=keywords,
+        customer_segments=segments,
         generation_mode=reason,
     )
 

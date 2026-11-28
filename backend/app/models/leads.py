@@ -82,6 +82,10 @@ class Lead(Base):
     raw_metadata: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
 
     pipeline_stage: Mapped[str] = mapped_column(String(48), default="discovered", index=True, nullable=False)
+    tags: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    assigned_to_user_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("users.id", ondelete="SET NULL"), index=True, nullable=True
+    )
     enrichment_status: Mapped[str] = mapped_column(String(32), default="pending", nullable=False)
     enrichment_warnings: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
     enriched_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -99,6 +103,8 @@ class Lead(Base):
     score = relationship("LeadScore", back_populates="lead", uselist=False, cascade="all, delete-orphan")
     opportunities = relationship("Opportunity", back_populates="lead", cascade="all, delete-orphan")
     pitches = relationship("Pitch", back_populates="lead", cascade="all, delete-orphan")
+    notes = relationship("LeadNote", back_populates="lead", cascade="all, delete-orphan")
+    reminders = relationship("FollowUpReminder", back_populates="lead", cascade="all, delete-orphan")
 
 
 class DecisionMaker(Base):

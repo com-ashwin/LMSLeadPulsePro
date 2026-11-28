@@ -397,37 +397,58 @@ export const IntegrationsView: React.FC<IntegrationsViewProps> = ({
             </div>
           </div>
 
-          {/* Upcoming Phase Integrations Matrix */}
-          <div className="bg-white border border-[#E6E4DD] rounded-2xl p-6 space-y-3">
-            <h3 className="font-headline text-sm font-semibold text-[#1C1B18]">
-              Outreach Delivery Adapters (Scheduled Phase 5)
-            </h3>
+          {/* Phase 5 Email Outreach Delivery Vault */}
+          <div className="bg-white border border-[#E6E4DD] rounded-2xl p-6 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h3 className="font-headline text-sm font-semibold text-[#1C1B18]">
+                  Outreach Delivery Vault (Phase 5 Active)
+                </h3>
+                <p className="text-xs text-[#5C605C] mt-0.5">
+                  Configure encrypted Gmail OAuth2, Microsoft Outlook Graph, or SMTP credentials for automated campaigns alongside Manual Outreach.
+                </p>
+              </div>
+              <span className="px-2.5 py-1 rounded-full text-[10px] font-mono bg-[#ECFDF5] text-[#065F46] shrink-0 self-start">
+                APPROVAL-GATED
+              </span>
+            </div>
+
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               {[
                 {
-                  name: 'Gmail & Outlook OAuth2',
-                  desc: 'Official Google Workspace & Microsoft Graph APIs with approval gates',
-                  phase: 'Phase 5',
+                  provider: 'gmail_oauth',
+                  category: 'email' as const,
+                  name: 'Gmail OAuth2 API',
+                  desc: 'Google Workspace users/me/messages/send bearer or refresh token.',
                 },
                 {
-                  name: 'SMTP + Unsubscribe Guard',
-                  desc: 'Custom mailbox fallback with daily caps, bounce handling & suppression list',
-                  phase: 'Phase 5',
+                  provider: 'outlook_oauth',
+                  category: 'email' as const,
+                  name: 'Microsoft Outlook Graph OAuth2',
+                  desc: 'Microsoft Graph /v1.0/me/sendMail OAuth2 access token.',
                 },
-              ].map((slot) => (
-                <div
-                  key={slot.name}
-                  className="p-3.5 rounded-xl bg-[#FAF9F6] border border-[#E6E4DD]"
-                >
-                  <div className="flex items-center justify-between mb-1">
-                    <span className="font-semibold text-[#1C1B18]">{slot.name}</span>
-                    <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-[#EDEEEA] text-[#5C605C]">
-                      {slot.phase}
-                    </span>
-                  </div>
-                  <p className="text-[#5C605C]">{slot.desc}</p>
-                </div>
-              ))}
+                {
+                  provider: 'smtp',
+                  category: 'email' as const,
+                  name: 'Encrypted SMTP Mailbox',
+                  desc: 'Custom SMTP/STARTTLS server (smtp.gmail.com, Zoho, Amazon SES, etc.).',
+                },
+              ].map((slot) => {
+                const saved = configs.find((c) => c.provider === slot.provider);
+                return (
+                  <ProviderKeySlotCard
+                    key={slot.provider}
+                    projectId={activeProject.id}
+                    slot={slot}
+                    saved={saved}
+                    onChanged={async () => {
+                      const next = await api.listIntegrations(activeProject.id);
+                      setConfigs(next);
+                      onUpdated();
+                    }}
+                  />
+                );
+              })}
             </div>
           </div>
         </div>
@@ -440,7 +461,7 @@ const ProviderKeySlotCard: React.FC<{
   projectId: string;
   slot: {
     provider: string;
-    category: 'discovery' | 'verification';
+    category: 'discovery' | 'verification' | 'email';
     name: string;
     desc: string;
   };
@@ -448,6 +469,9 @@ const ProviderKeySlotCard: React.FC<{
   onChanged: () => Promise<void>;
 }> = ({ projectId, slot, saved, onChanged }) => {
   const [keyDraft, setKeyDraft] = useState('');
+  const [smtpHost, setSmtpHost] = useState(String(saved?.config_json?.host ?? ''));
+  const [smtpPort, setSmtpPort] = useState(String(saved?.config_json?.port ?? '587'));
+  const [smtpUser, setSmtpUser] = useState(String(saved?.config_json?.username ?? ''));
   const [busy, setBusy] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
@@ -457,11 +481,20 @@ const ProviderKeySlotCard: React.FC<{
     setBusy(true);
     setStatusMsg(null);
     try {
+      const cfgJson: Record<string, unknown> =
+        slot.provider === 'smtp'
+          ? {
+              host: smtpHost.trim(),
+              port: Number(smtpPort) || 587,
+              username: smtpUser.trim(),
+              use_tls: true,
+            }
+          : {};
       await api.upsertIntegration(projectId, slot.provider, {
         category: slot.category,
         display_name: slot.name,
         api_key: keyDraft.trim(),
-        config_json: {},
+        config_json: cfgJson,
         is_active: true,
       });
       setKeyDraft('');
@@ -508,6 +541,32 @@ const ProviderKeySlotCard: React.FC<{
           </span>
         )}
       </div>
+
+      {slot.provider === 'smtp' && (
+        <div className="grid grid-cols-3 gap-1.5">
+          <input
+            type="text"
+            value={smtpHost}
+            onChange={(e) => setSmtpHost(e.target.value)}
+            placeholder="smtp.host.com"
+            className="col-span-2 h-8 px-2 rounded-lg bg-white border border-[#E6E4DD] text-[11px] font-mono"
+          />
+          <input
+            type="text"
+            value={smtpPort}
+            onChange={(e) => setSmtpPort(e.target.value)}
+            placeholder="587"
+            className="h-8 px-2 rounded-lg bg-white border border-[#E6E4DD] text-[11px] font-mono"
+          />
+          <input
+            type="text"
+            value={smtpUser}
+            onChange={(e) => setSmtpUser(e.target.value)}
+            placeholder="SMTP username"
+            className="col-span-3 h-8 px-2 rounded-lg bg-white border border-[#E6E4DD] text-[11px] font-mono"
+          />
+        </div>
+      )}
 
       <div className="flex items-center gap-1.5">
         <input

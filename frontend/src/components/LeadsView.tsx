@@ -1,15 +1,19 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   AlertTriangle,
+  BellRing,
   Building2,
   CheckCircle2,
   Database,
   Download,
   ExternalLink,
   Filter,
+  Kanban,
+  List,
   Loader2,
   Mail,
   MapPin,
+  MessageSquarePlus,
   Phone,
   Radar,
   RefreshCw,
@@ -17,6 +21,8 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Sparkles,
+  Tag,
+  Trash2,
   UserCheck,
   X,
 } from 'lucide-react';
@@ -24,11 +30,26 @@ import { api, ApiError } from '../api/client';
 import type {
   Contact,
   ExportFormat,
+  FollowUpReminder,
   Lead,
+  LeadNote,
   NavSection,
   Project,
   ScoringWeights,
 } from '../types/api';
+
+const CRM_STAGES: { id: string; label: string }[] = [
+  { id: 'discovered', label: 'Discovered' },
+  { id: 'qualified', label: 'Qualified' },
+  { id: 'contact_identified', label: 'Contact ID' },
+  { id: 'pitch_generated', label: 'Pitch Ready' },
+  { id: 'contacted', label: 'Contacted' },
+  { id: 'follow_up_required', label: 'Follow-Up' },
+  { id: 'interested', label: 'Interested' },
+  { id: 'meeting_scheduled', label: 'Meeting' },
+  { id: 'converted', label: 'Converted' },
+  { id: 'lost', label: 'Lost' },
+];
 
 interface LeadsViewProps {
   activeProject: Project | null;
@@ -98,6 +119,15 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
   const [savingWeights, setSavingWeights] = useState(false);
   const [exporting, setExporting] = useState<ExportFormat | null>(null);
 
+  const [viewMode, setViewMode] = useState<'table' | 'kanban'>('table');
+  const [crmNotes, setCrmNotes] = useState<LeadNote[]>([]);
+  const [crmReminders, setCrmReminders] = useState<FollowUpReminder[]>([]);
+  const [tagsDraft, setTagsDraft] = useState('');
+  const [noteType, setNoteType] = useState('note');
+  const [noteDraft, setNoteDraft] = useState('');
+  const [remTitle, setRemTitle] = useState('');
+  const [remDue, setRemDue] = useState('');
+
   const loadLeads = useCallback(async () => {
     if (!activeProject) return;
     setLoading(true);
@@ -127,6 +157,28 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
     void loadLeads();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeProject?.id, priorityFilter, stageFilter]);
+
+  useEffect(() => {
+    if (!activeProject || !selectedLead) {
+      setCrmNotes([]);
+      setCrmReminders([]);
+      setTagsDraft('');
+      return;
+    }
+    setTagsDraft((selectedLead.tags ?? []).join(', '));
+    void Promise.all([
+      api.listLeadNotes(activeProject.id, selectedLead.id),
+      api.listReminders(activeProject.id, selectedLead.id),
+    ])
+      .then(([notesRes, remRes]) => {
+        setCrmNotes(notesRes);
+        setCrmReminders(remRes);
+      })
+      .catch(() => {
+        setCrmNotes([]);
+        setCrmReminders([]);
+      });
+  }, [activeProject, selectedLead?.id]);
 
   useEffect(() => {
     if (activeProject?.scoring_weights) {
@@ -241,6 +293,67 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
     } finally {
       setExporting(null);
     }
+  };
+
+  const handleCrmUpdate = async (
+    leadId: string,
+    payload: { pipeline_stage?: string; tags?: string[] },
+  ) => {
+    if (!activeProject) return;
+    setError(null);
+    try {
+      const updated = await api.updateLeadCrm(activeProject.id, leadId, payload);
+      setLeads((prev) => prev.map((l) => (l.id === leadId ? updated : l)));
+      if (selectedLead?.id === leadId) {
+        setSelectedLead(updated);
+        const refreshedNotes = await api.listLeadNotes(activeProject.id, leadId);
+        setCrmNotes(refreshedNotes);
+      }
+      await onLeadsUpdated();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Failed to update CRM lead');
+    }
+  };
+
+  const handleAddNote = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeProject || !selectedLead || !noteDraft.trim()) return;
+    const added = await api.addLeadNote(activeProject.id, selectedLead.id, {
+      note_type: noteType,
+      content: noteDraft.trim(),
+    });
+    setCrmNotes((prev) => [added, ...prev]);
+    setNoteDraft('');
+  };
+
+  const handleAddReminder = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeProject || !selectedLead || !remTitle.trim() || !remDue) return;
+    const created = await api.createReminder(activeProject.id, {
+      lead_id: selectedLead.id,
+      title: remTitle.trim(),
+      due_at: new Date(remDue).toISOString(),
+    });
+    setCrmReminders((prev) => [created, ...prev]);
+    setRemTitle('');
+    setRemDue('');
+  };
+
+  const handleToggleReminder = async (rem: FollowUpReminder) => {
+    if (!activeProject) return;
+    const up = await api.updateReminder(activeProject.id, rem.id, {
+      is_completed: !rem.is_completed,
+    });
+    setCrmReminders((prev) => prev.map((r) => (r.id === up.id ? up : r)));
+  };
+
+  const handleEraseLead = async (leadId: string) => {
+    if (!activeProject) return;
+    await api.eraseLeadDPDP(activeProject.id, leadId, true);
+    setLeads((prev) => prev.filter((l) => l.id !== leadId));
+    setSelectedLead(null);
+    setNotice('Erased lead PII per India DPDP Act 2023 and added emails to suppression.');
+    await onLeadsUpdated();
   };
 
   if (!activeProject) {
@@ -412,11 +525,35 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
             onChange={(e) => setStageFilter(e.target.value)}
             className="h-9 px-2.5 rounded-lg bg-[#FAF9F6] border border-[#E6E4DD] text-xs text-[#1C1B18]"
           >
-            <option value="all">All Stages</option>
-            <option value="discovered">Discovered</option>
-            <option value="enriched">Enriched</option>
-            <option value="qualified">Qualified</option>
+            <option value="all">All 10 CRM Stages</option>
+            {CRM_STAGES.map((st) => (
+              <option key={st.id} value={st.id}>
+                {st.label}
+              </option>
+            ))}
           </select>
+          <div className="inline-flex items-center rounded-lg border border-[#E6E4DD] bg-[#FAF9F6] p-0.5">
+            <button
+              type="button"
+              onClick={() => setViewMode('table')}
+              className={`h-7 px-2.5 rounded-md text-xs font-medium inline-flex items-center gap-1 ${
+                viewMode === 'table' ? 'bg-white text-[#1C1B18] shadow-xs' : 'text-[#5C605C]'
+              }`}
+            >
+              <List className="w-3.5 h-3.5" />
+              Table
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('kanban')}
+              className={`h-7 px-2.5 rounded-md text-xs font-medium inline-flex items-center gap-1 ${
+                viewMode === 'kanban' ? 'bg-white text-[#1C1B18] shadow-xs' : 'text-[#5C605C]'
+              }`}
+            >
+              <Kanban className="w-3.5 h-3.5" />
+              Kanban (10)
+            </button>
+          </div>
           <button
             type="button"
             onClick={() => void loadLeads()}
@@ -428,7 +565,85 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
         </div>
       </div>
 
-      {/* Leads Table */}
+      {/* Leads Table or 10-Stage Kanban Board */}
+      {viewMode === 'kanban' ? (
+        <div className="flex gap-3.5 overflow-x-auto pb-4">
+          {CRM_STAGES.map((stage) => {
+            const colLeads = leads.filter((l) => l.pipeline_stage === stage.id);
+            return (
+              <div
+                key={stage.id}
+                className="w-64 shrink-0 bg-[#F4F4F0] border border-[#E6E4DD] rounded-2xl p-3 flex flex-col gap-2.5 max-h-[70vh]"
+              >
+                <div className="flex items-center justify-between px-1">
+                  <span className="text-[11px] font-mono uppercase font-semibold text-[#1C1B18]">
+                    {stage.label}
+                  </span>
+                  <span className="px-1.5 py-0.5 rounded-full text-[10px] font-mono bg-white border border-[#E6E4DD] text-[#5C605C]">
+                    {colLeads.length}
+                  </span>
+                </div>
+                <div className="space-y-2 overflow-y-auto pr-0.5">
+                  {colLeads.length === 0 ? (
+                    <p className="text-[11px] text-[#5C605C] text-center py-6 border border-dashed border-[#D6D3CB] rounded-xl">
+                      Empty
+                    </p>
+                  ) : (
+                    colLeads.map((lead) => (
+                      <div
+                        key={lead.id}
+                        onClick={() => setSelectedLead(lead)}
+                        className="bg-white rounded-xl border border-[#E6E4DD] p-3 space-y-2 cursor-pointer hover:border-[#1C1B18] transition-colors"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <span className="text-xs font-semibold text-[#1C1B18] leading-snug">
+                            {lead.company_name}
+                          </span>
+                          {lead.score && (
+                            <span className="px-1.5 py-0.5 rounded font-mono text-[10px] bg-[#FAF9F6] border border-[#E6E4DD]">
+                              {lead.score.overall_score.toFixed(0)}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[11px] text-[#5C605C] truncate">
+                          {lead.domain || lead.location_full || lead.industry || 'No website'}
+                        </p>
+                        {(lead.tags ?? []).length > 0 && (
+                          <div className="flex flex-wrap gap-1">
+                            {lead.tags.slice(0, 3).map((t) => (
+                              <span
+                                key={t}
+                                className="px-1.5 py-0.5 rounded bg-[#EDEEEA] text-[9px] font-mono text-[#1C1B18]"
+                              >
+                                {t}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                        <div onClick={(e) => e.stopPropagation()}>
+                          <select
+                            value={lead.pipeline_stage}
+                            onChange={(e) =>
+                              void handleCrmUpdate(lead.id, { pipeline_stage: e.target.value })
+                            }
+                            className="w-full h-7 px-2 rounded-md bg-[#FAF9F6] border border-[#E6E4DD] text-[10px] font-mono text-[#1C1B18]"
+                          >
+                            {CRM_STAGES.map((st) => (
+                              <option key={st.id} value={st.id}>
+                                Move to: {st.label}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
       <div className="bg-white rounded-2xl border border-[#E6E4DD] overflow-hidden">
         {leads.length === 0 ? (
           <div className="p-10 text-center">
@@ -583,11 +798,12 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
           </div>
         )}
       </div>
+      )}
 
       {/* Lead Detail Slide-over Drawer */}
       {selectedLead && (
         <div className="fixed inset-0 z-50 bg-black/30 flex justify-end">
-          <div className="w-full max-w-2xl bg-[#FAF9F6] h-full overflow-y-auto border-l border-[#E6E4DD] p-6 space-y-5 shadow-2xl">
+          <div className="w-full max-w-2xl bg-[#FAF9F6] h-full overflow-y-auto border-l border-[#E6E4DD] p-4 sm:p-6 space-y-5 shadow-2xl">
             <div className="flex items-start justify-between gap-4 border-b border-[#E6E4DD] pb-4">
               <div>
                 <div className="flex items-center gap-2">
@@ -801,6 +1017,170 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
                 </div>
               </div>
             )}
+
+            {/* CRM Stage, Tags, Notes, Reminders & DPDP Erasure */}
+            <div className="bg-white rounded-xl border border-[#E6E4DD] p-4 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-[#1C1B18]">
+                  CRM Pipeline, Notes &amp; Follow-Ups
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => void handleEraseLead(selectedLead.id)}
+                  className="px-2.5 py-1.5 rounded-lg border border-[#EF4444]/40 bg-[#FEF2F2] text-[10px] font-mono text-[#991B1B] inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+                  title="India DPDP Act Right to Erasure"
+                >
+                  <Trash2 className="w-3 h-3 shrink-0" />
+                  Erase PII (DPDP)
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <div>
+                  <label className="block text-[10px] font-mono uppercase text-[#5C605C] mb-1">
+                    Pipeline Stage (10 Stages)
+                  </label>
+                  <select
+                    value={selectedLead.pipeline_stage}
+                    onChange={(e) =>
+                      void handleCrmUpdate(selectedLead.id, { pipeline_stage: e.target.value })
+                    }
+                    className="w-full h-8 px-2.5 rounded-lg bg-[#FAF9F6] border border-[#E6E4DD] text-xs font-medium"
+                  >
+                    {CRM_STAGES.map((st) => (
+                      <option key={st.id} value={st.id}>
+                        {st.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-mono uppercase text-[#5C605C] mb-1">
+                    Tags (comma-separated)
+                  </label>
+                  <div className="flex gap-1.5">
+                    <input
+                      type="text"
+                      value={tagsDraft}
+                      onChange={(e) => setTagsDraft(e.target.value)}
+                      placeholder="vip, enterprise..."
+                      className="flex-1 min-w-0 h-8 px-2.5 rounded-lg bg-[#FAF9F6] border border-[#E6E4DD] text-xs"
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void handleCrmUpdate(selectedLead.id, {
+                          tags: tagsDraft
+                            .split(',')
+                            .map((s) => s.trim())
+                            .filter(Boolean),
+                        })
+                      }
+                      className="h-8 px-2.5 rounded-lg bg-[#1C1B18] text-white text-[11px] inline-flex items-center gap-1"
+                    >
+                      <Tag className="w-3 h-3" />
+                      Save
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Activity Timeline & Notes */}
+              <div className="space-y-2 pt-2 border-t border-[#E6E4DD]">
+                <form onSubmit={handleAddNote} className="flex flex-wrap gap-1.5">
+                  <select
+                    value={noteType}
+                    onChange={(e) => setNoteType(e.target.value)}
+                    className="h-8 px-2 rounded-lg bg-[#FAF9F6] border border-[#E6E4DD] text-[11px]"
+                  >
+                    <option value="note">Note</option>
+                    <option value="call">Call</option>
+                    <option value="email">Manual Email</option>
+                    <option value="meeting">Meeting</option>
+                  </select>
+                  <input
+                    type="text"
+                    value={noteDraft}
+                    onChange={(e) => setNoteDraft(e.target.value)}
+                    placeholder="Log communication or internal note..."
+                    className="flex-1 min-w-[160px] h-8 px-2.5 rounded-lg bg-[#FAF9F6] border border-[#E6E4DD] text-xs"
+                  />
+                  <button
+                    type="submit"
+                    disabled={!noteDraft.trim()}
+                    className="h-8 px-3 rounded-lg bg-[#1C1B18] text-white text-[11px] inline-flex items-center gap-1 disabled:opacity-40"
+                  >
+                    <MessageSquarePlus className="w-3 h-3" />
+                    Add
+                  </button>
+                </form>
+
+                {crmNotes.length > 0 && (
+                  <div className="space-y-1.5 max-h-36 overflow-y-auto">
+                    {crmNotes.map((n) => (
+                      <div key={n.id} className="p-2 rounded-lg bg-[#FAF9F6] border border-[#E6E4DD] text-[11px]">
+                        <div className="flex items-center justify-between text-[#5C605C] font-mono text-[10px]">
+                          <span>{n.note_type}</span>
+                          <span>{new Date(n.created_at).toLocaleString()}</span>
+                        </div>
+                        <p className="text-[#1C1B18] mt-0.5">{n.content}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Follow-up Reminders */}
+              <div className="space-y-2 pt-2 border-t border-[#E6E4DD]">
+                <form onSubmit={handleAddReminder} className="flex flex-wrap gap-1.5">
+                  <input
+                    type="text"
+                    value={remTitle}
+                    onChange={(e) => setRemTitle(e.target.value)}
+                    placeholder="Reminder (e.g., Follow up on proposal)..."
+                    className="flex-1 min-w-[160px] h-8 px-2.5 rounded-lg bg-[#FAF9F6] border border-[#E6E4DD] text-xs"
+                  />
+                  <input
+                    type="datetime-local"
+                    value={remDue}
+                    onChange={(e) => setRemDue(e.target.value)}
+                    className="h-8 px-2 rounded-lg bg-[#FAF9F6] border border-[#E6E4DD] text-[11px] font-mono"
+                  />
+                  <button
+                    type="submit"
+                    disabled={!remTitle.trim() || !remDue}
+                    className="h-8 px-3 rounded-lg border border-[#E6E4DD] bg-[#FAF9F6] text-[11px] font-medium text-[#1C1B18] inline-flex items-center gap-1 disabled:opacity-40"
+                  >
+                    <BellRing className="w-3 h-3" />
+                    Remind
+                  </button>
+                </form>
+
+                {crmReminders.length > 0 && (
+                  <div className="space-y-1">
+                    {crmReminders.map((r) => (
+                      <label
+                        key={r.id}
+                        className="flex items-center justify-between p-2 rounded-lg bg-[#FAF9F6] border border-[#E6E4DD] text-[11px] cursor-pointer"
+                      >
+                        <span className={`flex items-center gap-2 ${r.is_completed ? 'line-through text-[#5C605C]' : 'text-[#1C1B18]'}`}>
+                          <input
+                            type="checkbox"
+                            checked={r.is_completed}
+                            onChange={() => void handleToggleReminder(r)}
+                          />
+                          {r.title}
+                        </span>
+                        <span className="font-mono text-[10px] text-[#5C605C]">
+                          {new Date(r.due_at).toLocaleDateString()}
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
 
             {/* Evidence Records */}
             {selectedLead.evidence_records.length > 0 && (

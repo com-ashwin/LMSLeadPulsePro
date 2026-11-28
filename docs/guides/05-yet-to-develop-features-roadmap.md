@@ -12,8 +12,8 @@ This document lists **every feature from the Master Project Specification that i
 | **Phase 2** | Website Intelligence Crawler (`robots.txt` + SSRF-safe), Business Analysis Report (editable & approvable), Editable ICP Generation & Project Sync | **COMPLETE** |
 | **Phase 3** | Pluggable Lead Discovery (20+ real leads), Contact Enrichment, 6-State Verification, Configurable 0–100 Scoring | **COMPLETE** |
 | **Phase 4** | Opportunity Intelligence Engine, Multi-Tone AI Pitch Studio (8 tones × 7 formats), Export Engine (CSV/XLSX/PDF/JSON) *(Completes MVP)* | **COMPLETE** |
-| **Phase 5** | 10-Stage CRM (Table + Kanban), Notes/Reminders/Timeline, OAuth2 Gmail & Outlook + SMTP Campaigns, Approval Gate, Suppression & Reply/Bounce Sync | **NOT STARTED** |
-| **Phase 6** | Full Analytics Dashboard Charts, India DPDP Retention/Erasure Controls, Full E2E Test Suite & Production Hardening | **NOT STARTED** |
+| **Phase 5** | 10-Stage CRM (Table + Kanban), Notes/Reminders/Timeline, OAuth2 Gmail & Outlook + SMTP Campaigns, Approval Gate, Suppression & Reply/Bounce Sync | **COMPLETE** |
+| **Phase 6** | Full Analytics Dashboard Charts, India DPDP Retention/Erasure Controls, Full E2E Test Suite & Production Hardening | **COMPLETE** |
 
 ---
 
@@ -63,7 +63,7 @@ This document lists **every feature from the Master Project Specification that i
   - Export all, filtered, or selected leads (including contacts, sources, scores, opportunities, pitches) to **CSV** (UTF-8 BOM), **Excel/XLSX** (`openpyxl` multi-tab styled workbook), **PDF** (`reportlab` project/campaign summaries), and **JSON**.
   - *(Completing Phase 4 achieves the Strategic End-to-End MVP.)*
 
-### Phase 5 — Lead CRM, Outreach Campaigns & Official Email Integrations (Yet to Develop)
+### Phase 5 — Lead CRM, Outreach Campaigns & Official Email Integrations *(Completed in Phase 5)*
 - **CRM & Pipeline Module:**
   - **10 Lead Statuses:** `discovered`, `qualified`, `contact_identified`, `pitch_generated`, `contacted`, `follow_up_required`, `interested`, `meeting_scheduled`, `converted`, `lost`.
   - Both **Table view** and **Kanban board** view, plus Lead Detail drawer with search, filtering, sorting, notes, tags, follow-up reminders, communication history, duplicate detection, and multi-user lead assignment.
@@ -73,7 +73,7 @@ This document lists **every feature from the Master Project Specification that i
   - Campaign builder with personalized per-lead previews, **7 campaign statuses** (`draft`, `pending_approval`, `scheduled`, `running`, `paused`, `completed`, `failed`), **content-hash-bound explicit approval gate**, multi-step follow-up sequences, daily/hourly sending limits, duplicate prevention, delivery/bounce/reply tracking.
   - Compliance controls (`services/compliance.py`): signed one-click unsubscribe links (`List-Unsubscribe`), physical postal address requirement, and project/global suppression lists.
 
-### Phase 6 — Analytics Dashboard, Compliance Hardening & Production Polish (Yet to Develop)
+### Phase 6 — Analytics Dashboard, Compliance Hardening & Production Polish *(Completed in Phase 6)*
 - **Analytics Dashboard (`agents/analytics.py` & Recharts UI):**
   - Real charts and filters (by project, industry, location, campaign, date range) covering total projects, leads discovered, qualified leads, high-priority prospects, verified contacts, emails sent, delivery/bounce rates, replies, interested prospects, meetings, conversions, and lost opportunities.
 - **Security, Compliance & DPDP Controls:**

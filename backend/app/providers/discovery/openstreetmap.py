@@ -1,4 +1,4 @@
-"""OpenStreetMap (Nominatim + Overpass API) free discovery provider."""
+"""OpenStreetMap (Nominatim + fast mirrored Overpass API + Photon OSM fallback) free discovery provider."""
 
 from __future__ import annotations
 
@@ -15,6 +15,11 @@ from app.providers.discovery.base import (
     extract_domain,
 )
 
+_OVERPASS_MIRRORS: tuple[str, ...] = (
+    "https://overpass-api.de/api/interpreter",
+    "https://overpass.kumi.systems/api/interpreter",
+)
+
 _CATEGORY_TAG_MAP: dict[str, list[tuple[str, str]]] = {
     "dental": [("amenity", "dentist"), ("healthcare", "dentist")],
     "dentist": [("amenity", "dentist"), ("healthcare", "dentist")],
@@ -24,6 +29,7 @@ _CATEGORY_TAG_MAP: dict[str, list[tuple[str, str]]] = {
     "restaurant": [("amenity", "restaurant"), ("amenity", "cafe")],
     "cafe": [("amenity", "cafe")],
     "hotel": [("tourism", "hotel")],
+    "event": [("amenity", "events_venue"), ("tourism", "hotel"), ("office", "company")],
     "salon": [("shop", "hairdresser"), ("shop", "beauty")],
     "fitness": [("leisure", "fitness_centre")],
     "gym": [("leisure", "fitness_centre")],
@@ -32,15 +38,26 @@ _CATEGORY_TAG_MAP: dict[str, list[tuple[str, str]]] = {
     "law": [("office", "lawyer")],
     "legal": [("office", "lawyer")],
     "accounting": [("office", "accountant")],
+    "finance": [("office", "financial"), ("amenity", "bank")],
+    "insurance": [("office", "insurance")],
     "real estate": [("office", "estate_agent")],
+    "marketing": [("office", "advertising_agency"), ("office", "consulting")],
+    "advertising": [("office", "advertising_agency")],
     "agency": [("office", "advertising_agency"), ("office", "consulting"), ("office", "it")],
+    "design": [("office", "graphic_design"), ("office", "architect"), ("office", "consulting")],
     "software": [("office", "it"), ("office", "company")],
     "saas": [("office", "it"), ("office", "company")],
     "consulting": [("office", "consulting"), ("office", "company")],
     "logistics": [("office", "logistics"), ("office", "company")],
+    "travel": [("shop", "travel_agency"), ("office", "travel_agent")],
+    "retail": [("shop", "supermarket"), ("shop", "department_store"), ("shop", "mall")],
+    "ecommerce": [("office", "it"), ("office", "company")],
     "school": [("amenity", "school"), ("amenity", "college")],
     "education": [("amenity", "school"), ("amenity", "college"), ("amenity", "university")],
 }
+
+_PHOTON_TYPE_MAP = {"N": "node", "W": "way", "R": "relation"}
+_IGNORED_OSM_VALUES = {"government", "residential", "yes", "bus_stop", "apartments", "city", "suburb"}
 
 
 def _resolve_osm_tags(query: DiscoveryQuery) -> list[tuple[str, str]]:
@@ -53,7 +70,12 @@ def _resolve_osm_tags(query: DiscoveryQuery) -> list[tuple[str, str]]:
                     matched.append(pair)
     if not matched:
         matched = [("office", "company"), ("office", "it"), ("office", "consulting")]
-    return matched[:4]
+    return matched[:3]
+
+
+def _fmt_exc(exc: Exception) -> str:
+    msg = str(exc).strip()
+    return f"{type(exc).__name__}: {msg}" if msg else type(exc).__name__
 
 
 class OpenStreetMapProvider(BaseDiscoveryProvider):
@@ -64,6 +86,112 @@ class OpenStreetMapProvider(BaseDiscoveryProvider):
     def __init__(self, transport: httpx.AsyncBaseTransport | None = None) -> None:
         self._transport = transport
 
+    async def _photon_osm_fallback(
+        self,
+        client: httpx.AsyncClient,
+        *,
+        query: DiscoveryQuery,
+        location: str,
+        tags: list[tuple[str, str]],
+        south: float,
+        west: float,
+        north: float,
+        east: float,
+    ) -> list[DiscoveredBusiness]:
+        """Query Photon (live OpenStreetMap search index) by text & osm_tag within bounding box."""
+        bbox_str = f"{west},{north},{east},{south}"
+        terms = [
+            t
+            for t in [query.business_category, query.industry, *query.keywords]
+            if t and "homepage" not in t.lower() and "offerings" not in t.lower()
+        ]
+        requests_plan: list[dict[str, str | int]] = []
+        if terms:
+            requests_plan.append(
+                {
+                    "q": f"{terms[0]} {location}",
+                    "bbox": f"{west},{south},{east},{north}",
+                    "limit": min(query.target_count, 30),
+                }
+            )
+        for k, v in tags[:2]:
+            requests_plan.append(
+                {
+                    "q": location,
+                    "bbox": f"{west},{south},{east},{north}",
+                    "osm_tag": f"{k}:{v}",
+                    "limit": min(query.target_count, 30),
+                }
+            )
+        if not requests_plan:
+            requests_plan.append(
+                {
+                    "q": location,
+                    "bbox": bbox_str,
+                    "osm_tag": "office",
+                    "limit": min(query.target_count, 30),
+                }
+            )
+
+        seen_keys: set[str] = set()
+        results: list[DiscoveredBusiness] = []
+
+        for params in requests_plan:
+            if len(results) >= query.target_count:
+                break
+            try:
+                resp = await client.get("https://photon.komoot.io/api/", params=params, timeout=7.0)
+                if resp.status_code != 200:
+                    continue
+                features = resp.json().get("features", [])
+            except Exception:
+                continue
+
+            for feat in features:
+                if len(results) >= query.target_count:
+                    break
+                props = feat.get("properties") or {}
+                name = (props.get("name") or "").strip()
+                osm_id = props.get("osm_id")
+                osm_short = str(props.get("osm_type") or "N").upper()
+                osm_type = _PHOTON_TYPE_MAP.get(osm_short, "node")
+                osm_val = str(props.get("osm_value") or "").lower()
+                osm_key = str(props.get("osm_key") or "").lower()
+
+                if not name or osm_val in _IGNORED_OSM_VALUES or osm_key in {"highway", "natural", "boundary", "place"}:
+                    continue
+                dedupe = f"{osm_type}:{osm_id}" if osm_id else name.lower()
+                if dedupe in seen_keys:
+                    continue
+                seen_keys.add(dedupe)
+
+                street = " ".join(filter(None, [props.get("housenumber"), props.get("street")]))
+                city = (props.get("city") or props.get("district") or props.get("locality") or "").strip()
+                state = (props.get("state") or "").strip()
+                country = (props.get("country") or "").strip()
+                full_addr = ", ".join(filter(None, [street, city, state, country])) or location
+                src_url = f"https://www.openstreetmap.org/{osm_type}/{osm_id}" if osm_id else None
+
+                results.append(
+                    DiscoveredBusiness(
+                        company_name=name,
+                        website_url=None,
+                        domain=None,
+                        industry=query.industry or osm_val.replace("_", " ").title(),
+                        category=osm_val or query.business_category,
+                        location_full=full_addr,
+                        city=city,
+                        state=state,
+                        country=country,
+                        description=f"OpenStreetMap POI ({osm_key}={osm_val})",
+                        source_provider=self.provider_id,
+                        source_url=src_url,
+                        contacts=[],
+                    )
+                )
+
+        return results
+
     async def discover(self, query: DiscoveryQuery) -> DiscoveryBatchResult:
         settings = get_settings()
         headers = {"User-Agent": settings.crawl_user_agent, "Accept": "application/json"}
@@ -71,7 +199,7 @@ class OpenStreetMapProvider(BaseDiscoveryProvider):
         warnings: list[str] = []
 
         async with httpx.AsyncClient(
-            timeout=httpx.Timeout(20.0),
+            timeout=httpx.Timeout(8.0, connect=4.0),
             headers=headers,
             transport=self._transport,
         ) as client:
@@ -83,7 +211,9 @@ class OpenStreetMapProvider(BaseDiscoveryProvider):
                 nom_resp.raise_for_status()
                 places = nom_resp.json()
             except Exception as exc:
-                raise DiscoveryProviderError(f"Nominatim geocoding failed for {location!r}: {exc}") from exc
+                raise DiscoveryProviderError(
+                    f"Nominatim geocoding failed for {location!r}: {_fmt_exc(exc)}"
+                ) from exc
 
             if not places:
                 return DiscoveryBatchResult(
@@ -98,34 +228,62 @@ class OpenStreetMapProvider(BaseDiscoveryProvider):
                     warnings=[f"Missing bounding box for {location!r}."],
                 )
             south, north, west, east = float(bbox[0]), float(bbox[1]), float(bbox[2]), float(bbox[3])
-            if (north - south) > 1.5 or (east - west) > 1.5:
+            if (north - south) > 0.35 or (east - west) > 0.35:
                 lat_c = float(places[0]["lat"])
                 lon_c = float(places[0]["lon"])
-                south, north = lat_c - 0.35, lat_c + 0.35
-                west, east = lon_c - 0.35, lon_c + 0.35
+                south, north = lat_c - 0.14, lat_c + 0.14
+                west, east = lon_c - 0.14, lon_c + 0.14
                 warnings.append(
-                    f"Broad location {location!r} centered to a 0.7° metro box for Overpass rate-limit safety."
+                    f"Metro location {location!r} focused to a 0.28° core box so Overpass responds cleanly."
                 )
 
             tags = _resolve_osm_tags(query)
             overpass_clauses = "\n".join(
-                f'  nwr["{k}"="{v}"]["name"]({south},{west},{north},{east});'
+                f'  nw["{k}"="{v}"]["name"]({south},{west},{north},{east});'
                 for k, v in tags
             )
             overpass_ql = (
-                f"[out:json][timeout:18];(\n{overpass_clauses}\n);"
-                f"out center {min(query.target_count * 2, 120)};"
+                f"[out:json][timeout:6];(\n{overpass_clauses}\n);"
+                f"out center {min(query.target_count * 2, 80)};"
             )
 
-            try:
-                ov_resp = await client.post(
-                    "https://overpass-api.de/api/interpreter",
-                    data={"data": overpass_ql},
+            ov_data: dict | None = None
+            mirror_errors: list[str] = []
+            for mirror_url in _OVERPASS_MIRRORS:
+                try:
+                    ov_resp = await client.post(
+                        mirror_url,
+                        data={"data": overpass_ql},
+                        timeout=6.0,
+                    )
+                    if ov_resp.status_code in {429, 502, 503, 504}:
+                        mirror_errors.append(f"{mirror_url.split('/')[2]} HTTP {ov_resp.status_code}")
+                        continue
+                    ov_resp.raise_for_status()
+                    ov_data = ov_resp.json()
+                    break
+                except Exception as exc:
+                    mirror_errors.append(f"{mirror_url.split('/')[2]} ({_fmt_exc(exc)})")
+
+            if ov_data is None:
+                fallback_leads = await self._photon_osm_fallback(
+                    client,
+                    query=query,
+                    location=location,
+                    tags=tags,
+                    south=south,
+                    west=west,
+                    north=north,
+                    east=east,
                 )
-                ov_resp.raise_for_status()
-                ov_data = ov_resp.json()
-            except Exception as exc:
-                raise DiscoveryProviderError(f"Overpass API query failed: {exc}") from exc
+                if fallback_leads:
+                    warnings.append(
+                        f"Overpass mirrors busy ({'; '.join(mirror_errors)}); retrieved businesses via Photon OpenStreetMap index."
+                    )
+                    return DiscoveryBatchResult(businesses=fallback_leads, warnings=warnings)
+                raise DiscoveryProviderError(
+                    f"Overpass API mirrors unavailable ({'; '.join(mirror_errors)}). Try CSV Import or Google Places."
+                )
 
         results: list[DiscoveredBusiness] = []
         for elem in ov_data.get("elements", []):
@@ -158,31 +316,59 @@ class OpenStreetMapProvider(BaseDiscoveryProvider):
             if phone:
                 contacts.append(DiscoveredContactHint(contact_type="phone", value=phone, label="main_line", source_url=src_url))
 
-            cat_val = (
+            cat = (
                 el_tags.get("office")
                 or el_tags.get("amenity")
+                or el_tags.get("tourism")
                 or el_tags.get("shop")
                 or el_tags.get("healthcare")
+                or el_tags.get("leisure")
                 or query.business_category
+                or ""
             )
+
             results.append(
                 DiscoveredBusiness(
                     company_name=name,
                     website_url=website,
                     domain=extract_domain(website),
-                    industry=query.industry or str(cat_val),
-                    category=str(cat_val),
+                    industry=query.industry or cat.replace("_", " ").title(),
+                    category=cat,
                     location_full=full_addr,
                     city=city,
                     state=state,
                     country=country,
-                    description=(el_tags.get("description") or "").strip(),
-                    company_size=None,
+                    description=el_tags.get("description") or f"OpenStreetMap listing ({cat})" if cat else "",
                     source_provider=self.provider_id,
                     source_url=src_url,
                     contacts=contacts,
-                    raw_metadata={"osm_id": osm_id, "osm_type": osm_type},
                 )
             )
+
+        if not results:
+            async with httpx.AsyncClient(
+                timeout=httpx.Timeout(8.0, connect=4.0),
+                headers=headers,
+                transport=self._transport,
+            ) as client:
+                fallback_leads = await self._photon_osm_fallback(
+                    client,
+                    query=query,
+                    location=location,
+                    tags=tags,
+                    south=south,
+                    west=west,
+                    north=north,
+                    east=east,
+                )
+                if fallback_leads:
+                    warnings.append(
+                        f"Overpass returned 0 matches for '{location}'; supplemented via Photon OpenStreetMap index."
+                    )
+                    results = fallback_leads
+                else:
+                    warnings.append(
+                        f"OpenStreetMap returned 0 tagged businesses in {location!r} for filters ({tags}). Try broader city/category or Google Places / CSV."
+                    )
 
         return DiscoveryBatchResult(businesses=results, warnings=warnings)
