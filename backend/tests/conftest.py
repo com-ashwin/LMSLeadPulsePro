@@ -1,4 +1,4 @@
-"""Test fixtures using an isolated SQLite database per test session."""
+"""Test fixtures using an isolated temporary SQLite database per test (never touches NeonDB)."""
 
 from __future__ import annotations
 
@@ -10,15 +10,24 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 import app.models  # noqa: F401
-from app.core.database import Base, get_db
+from app.core.config import reload_settings
+from app.core.database import Base, get_db, switch_database_engine
 from app.main import create_app
 
 
 @pytest.fixture()
-def client(tmp_path: Path):
+def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     db_file = tmp_path / "test_leadpulse.db"
+    db_url = f"sqlite:///{db_file.as_posix()}"
+
+    monkeypatch.setenv("DB_PROVIDER", "sqlite")
+    monkeypatch.setenv("OPTIONAL_SQLITE_URL", db_url)
+    monkeypatch.setenv("DATABASE_URL", db_url)
+    reload_settings()
+    switch_database_engine(db_url, provider_id="sqlite")
+
     test_engine = create_engine(
-        f"sqlite:///{db_file.as_posix()}",
+        db_url,
         connect_args={"check_same_thread": False},
         future=True,
     )
@@ -43,3 +52,4 @@ def client(tmp_path: Path):
 
     Base.metadata.drop_all(bind=test_engine)
     test_engine.dispose()
+    reload_settings()

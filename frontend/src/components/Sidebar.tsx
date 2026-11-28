@@ -93,7 +93,9 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeSection, onSelect, healt
             <span className="font-medium text-[#1C1B18]">Runtime Isolation</span>
             <span className="inline-flex items-center gap-1 font-mono text-[10px] text-[#006D4B]">
               <span className="w-1.5 h-1.5 rounded-full bg-[#006D4B]" />
-              {health?.database.connected ? health.database.dialect.toUpperCase() : 'SYNCING'}
+              {health?.database.connected
+                ? (health.database.provider ?? health.database.dialect).toUpperCase()
+                : 'SYNCING'}
             </span>
           </div>
           <p className="text-[10px] text-[#5C605C] leading-snug">

@@ -5,6 +5,9 @@ import type {
   BackgroundJob,
   BatchEnrichResponse,
   Contact,
+  DatabaseOverview,
+  DatabaseSelectResponse,
+  DatabaseTestResponse,
   DiscoveryProviderCatalogItem,
   DiscoveryRun,
   HealthStatus,
@@ -322,5 +325,24 @@ export const api = {
   recalculateScores: (projectId: string) =>
     request<{ recalculated: number }>(`/projects/${projectId}/leads/recalculate-scores`, {
       method: 'POST',
+    }),
+
+  getDatabaseOverview: () => request<DatabaseOverview>('/system/database'),
+
+  testDatabaseConnection: (payload: { provider: string; connection_url?: string }) =>
+    request<DatabaseTestResponse>('/system/database/test', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  selectDatabaseProvider: (payload: {
+    provider: string;
+    connection_url?: string;
+    persist_to_env?: boolean;
+    create_schema?: boolean;
+  }) =>
+    request<DatabaseSelectResponse>('/system/database/select', {
+      method: 'POST',
+      body: JSON.stringify(payload),
     }),
 };

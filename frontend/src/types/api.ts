@@ -147,10 +147,70 @@ export interface HealthStatus {
   status: string;
   app: string;
   environment: string;
-  database: { connected: boolean; dialect: string; persistent?: boolean };
+  database: {
+    connected: boolean;
+    provider?: string;
+    provider_label?: string;
+    dialect: string;
+    host?: string;
+    database_name?: string;
+    is_optional_sqlite?: boolean;
+    persistent?: boolean;
+  };
   worker: { embedded: boolean; mode: string };
   docker_required: boolean;
   redis_required: boolean;
+}
+
+export interface DatabaseProviderSpec {
+  id: string;
+  name: string;
+  backend_kind: 'relational_sql' | 'document_nosql' | string;
+  driver: string;
+  supports_orm_migrations: boolean;
+  is_cloud: boolean;
+  is_optional_fallback: boolean;
+  is_active_capable: boolean;
+  dsn_template: string;
+  notes: string;
+}
+
+export interface DatabaseOverview {
+  is_admin: boolean;
+  serverless_readonly: boolean;
+  db_provider_setting: string;
+  active: {
+    provider: string;
+    provider_label: string;
+    dialect: string;
+    host: string;
+    database: string;
+    is_cloud: boolean;
+    is_optional_sqlite: boolean;
+    persistent: boolean;
+  };
+  configured_profiles: Record<
+    string,
+    { configured: boolean; host: string | null; database: string | null }
+  >;
+  providers: DatabaseProviderSpec[];
+}
+
+export interface DatabaseTestResponse {
+  ok: boolean;
+  provider: string;
+  dialect: string;
+  host: string;
+  database: string;
+  latency_ms: number;
+  message: string;
+}
+
+export interface DatabaseSelectResponse {
+  switched: boolean;
+  persisted_to_env: boolean;
+  active: DatabaseOverview['active'];
+  message: string;
 }
 
 export interface CrawledPageMeta {

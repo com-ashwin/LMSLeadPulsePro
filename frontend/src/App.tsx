@@ -250,7 +250,15 @@ export function App() {
           )}
 
           {section === 'settings' && (
-            <SettingsView user={user} activeProject={activeProject} health={health} />
+            <SettingsView
+              user={user}
+              activeProject={activeProject}
+              health={health}
+              onDatabaseChanged={async () => {
+                await api.health().then(setHealth).catch(() => setHealth(null));
+                await refreshProjects();
+              }}
+            />
           )}
 
           {section === 'lead-discovery' && (
