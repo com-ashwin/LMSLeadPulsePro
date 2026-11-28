@@ -56,8 +56,10 @@ async def analyze_business(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> WebsiteAnalysisResponse:
-    url_to_crawl = (payload.website_url if payload.website_url is not None else project.website_url) or ""
-    url_to_crawl = url_to_crawl.strip()
+    if "website_url" in payload.model_fields_set:
+        url_to_crawl = (payload.website_url or "").strip()
+    else:
+        url_to_crawl = (project.website_url or "").strip()
     description = (
         payload.business_description
         if payload.business_description is not None
@@ -148,7 +150,7 @@ async def analyze_business(
     db.add(analysis)
 
     # Persist updated input fields on project for convenience
-    if payload.website_url is not None:
+    if "website_url" in payload.model_fields_set:
         project.website_url = validated_url
     if payload.business_description is not None:
         project.business_description = description

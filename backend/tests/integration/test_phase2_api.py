@@ -23,6 +23,7 @@ def test_phase2_analysis_approval_gates_icp_and_syncs_project(client: TestClient
         headers=headers_a,
         json={
             "name": "Formap Online",
+            "website_url": "https://saved-but-overridden.invalid",
             "industry": "SaaS",
             "niche": "AI Form Builder",
             "geo_targets": ["India", "United States"],
@@ -32,7 +33,11 @@ def test_phase2_analysis_approval_gates_icp_and_syncs_project(client: TestClient
     pid = proj["id"]
 
     # Reject empty input
-    bad = client.post(f"/api/v1/projects/{pid}/analyze-business", headers=headers_a, json={})
+    bad = client.post(
+        f"/api/v1/projects/{pid}/analyze-business",
+        headers=headers_a,
+        json={"website_url": None, "business_description": ""},
+    )
     assert bad.status_code == 422
 
     # Reject SSRF internal URL
@@ -43,11 +48,12 @@ def test_phase2_analysis_approval_gates_icp_and_syncs_project(client: TestClient
     )
     assert ssrf.status_code == 422
 
-    # Run manual business description analysis (no external network required in CI test)
+    # Explicitly passing website_url=None overrides saved project.website_url for manual mode
     analyze = client.post(
         f"/api/v1/projects/{pid}/analyze-business",
         headers=headers_a,
         json={
+            "website_url": None,
             "business_description": "We build customizable online forms and lead-capture workflows for agencies and clinics.",
             "product_details": "Conditional logic forms; Webhook integrations; PDF exports",
             "use_ai": False,
