@@ -75,6 +75,12 @@ class Project(Base):
     )
     jobs = relationship("BackgroundJob", back_populates="project", cascade="all, delete-orphan")
     audit_logs = relationship("AuditLog", back_populates="project", cascade="all, delete-orphan")
+    website_analyses = relationship(
+        "WebsiteAnalysis", back_populates="project", cascade="all, delete-orphan"
+    )
+    icps = relationship(
+        "IdealCustomerProfile", back_populates="project", cascade="all, delete-orphan"
+    )
 
 
 class ProjectMember(Base):

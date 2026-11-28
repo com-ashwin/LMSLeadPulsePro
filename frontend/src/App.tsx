@@ -3,6 +3,7 @@ import { api, clearTokens, getStoredTokens, setUnauthorizedHandler } from './api
 import { AuthScreen } from './components/AuthScreen';
 import { DashboardView } from './components/DashboardView';
 import { IntegrationsView } from './components/IntegrationsView';
+import { IntelligenceView } from './components/IntelligenceView';
 import { ProjectModal } from './components/ProjectModal';
 import { ProjectsView } from './components/ProjectsView';
 import { SettingsView } from './components/SettingsView';
@@ -230,6 +231,19 @@ export function App() {
               onUpdated={() => {
                 if (activeProject) void refreshAnalytics(activeProject.id);
               }}
+            />
+          )}
+
+          {section === 'website-intelligence' && (
+            <IntelligenceView
+              activeProject={activeProject}
+              onUpdated={async () => {
+                if (activeProject) {
+                  await refreshProjects(activeProject.id);
+                  await refreshAnalytics(activeProject.id);
+                }
+              }}
+              onNavigate={setSection}
             />
           )}
 

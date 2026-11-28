@@ -4,12 +4,14 @@ import type {
   AuditLog,
   BackgroundJob,
   HealthStatus,
+  IdealCustomerProfile,
   IntegrationConfig,
   Project,
   ProjectPayload,
   ProjectSummaryAnalytics,
   TokenPairResponse,
   User,
+  WebsiteAnalysis,
 } from '../types/api';
 
 const API_BASE = '/api/v1';
@@ -187,4 +189,54 @@ export const api = {
 
   listAuditLogs: (projectId: string) =>
     request<AuditLog[]>(`/projects/${projectId}/audit-logs`),
+
+  analyzeBusiness: (
+    projectId: string,
+    payload: {
+      website_url?: string | null;
+      business_description?: string;
+      product_details?: string;
+      max_pages?: number;
+      use_ai?: boolean;
+    },
+  ) =>
+    request<WebsiteAnalysis>(`/projects/${projectId}/analyze-business`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  getLatestAnalysis: (projectId: string) =>
+    request<WebsiteAnalysis | null>(`/projects/${projectId}/analyses/latest`),
+
+  updateAnalysis: (
+    projectId: string,
+    analysisId: string,
+    payload: Partial<WebsiteAnalysis> & { approve?: boolean },
+  ) =>
+    request<WebsiteAnalysis>(`/projects/${projectId}/analyses/${analysisId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+
+  generateICP: (
+    projectId: string,
+    payload: { analysis_id?: string; custom_guidance?: string; use_ai?: boolean },
+  ) =>
+    request<IdealCustomerProfile>(`/projects/${projectId}/icp/generate`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  getLatestICP: (projectId: string) =>
+    request<IdealCustomerProfile | null>(`/projects/${projectId}/icp/latest`),
+
+  updateICP: (
+    projectId: string,
+    icpId: string,
+    payload: Partial<IdealCustomerProfile> & { approve?: boolean },
+  ) =>
+    request<IdealCustomerProfile>(`/projects/${projectId}/icps/${icpId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
 };

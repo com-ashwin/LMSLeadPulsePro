@@ -4,6 +4,7 @@ import {
   Cpu,
   Database,
   FolderKanban,
+  Globe,
   LayoutGrid,
   Lightbulb,
   Radar,
@@ -22,6 +23,7 @@ interface SidebarProps {
 const NAV_ITEMS: { id: NavSection; label: string; icon: React.ComponentType<{ className?: string }>; phase?: string }[] = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutGrid },
   { id: 'projects', label: 'Projects', icon: FolderKanban },
+  { id: 'website-intelligence', label: 'Website Intel & ICP', icon: Globe },
   { id: 'lead-discovery', label: 'Lead Discovery', icon: Radar, phase: 'P3' },
   { id: 'opportunity-intelligence', label: 'Opportunity Intelligence', icon: Lightbulb, phase: 'P4' },
   { id: 'lead-database', label: 'Lead Database', icon: Database, phase: 'P3' },
@@ -45,7 +47,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeSection, onSelect, healt
               LeadPulse
             </span>
             <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-medium bg-[#F4F4F0] text-[#5C605C]">
-              PHASE 1
+              PHASE 2
             </span>
           </div>
         </div>

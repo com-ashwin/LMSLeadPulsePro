@@ -1,6 +1,7 @@
 export type NavSection =
   | 'dashboard'
   | 'projects'
+  | 'website-intelligence'
   | 'lead-discovery'
   | 'opportunity-intelligence'
   | 'lead-database'
@@ -150,4 +151,60 @@ export interface HealthStatus {
   worker: { embedded: boolean; mode: string };
   docker_required: boolean;
   redis_required: boolean;
+}
+
+export interface CrawledPageMeta {
+  url: string;
+  page_type: string;
+  status_code: number;
+  title: string;
+  word_count: number;
+}
+
+export interface WebsiteAnalysis {
+  id: string;
+  project_id: string;
+  source_mode: string;
+  target_url: string | null;
+  pages_crawled: CrawledPageMeta[];
+  crawl_warnings: string[];
+  extracted_text_preview: string;
+  summary: string;
+  business_model: string;
+  target_audience: string;
+  core_functionalities: string[];
+  products_services: string[];
+  value_propositions: string[];
+  problems_solved: string[];
+  industries_served: string[];
+  keywords: string[];
+  customer_segments: string[];
+  generation_mode: string;
+  is_approved: boolean;
+  approved_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface IdealCustomerProfile {
+  id: string;
+  project_id: string;
+  analysis_id: string | null;
+  version: number;
+  target_industries: string[];
+  target_company_types: string[];
+  company_sizes: string[];
+  geographic_locations: string[];
+  business_categories: string[];
+  decision_maker_roles: string[];
+  business_characteristics: string[];
+  pain_points: string[];
+  buying_signals: string[];
+  exclusion_criteria: string[];
+  notes: string;
+  generation_mode: string;
+  is_approved: boolean;
+  approved_at: string | null;
+  created_at: string;
+  updated_at: string;
 }

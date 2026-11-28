@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_current_user, get_project_with_access, require_project_admin
 from app.core.database import get_db
 from app.core.ssrf import UnsafeURLError, validate_public_http_url
+from app.models.intelligence import IdealCustomerProfile, WebsiteAnalysis
 from app.models.platform import IntegrationConfig
 from app.models.project import DEFAULT_SCORING_WEIGHTS, Project, ProjectMember
 from app.models.user import User
@@ -278,7 +279,35 @@ def get_project_summary_analytics(
     ).scalar_one()
 
     has_business_input = bool(project.website_url or project.business_description.strip())
-    has_approved_icp = bool(project.icp_profile.get("approved"))
+    latest_analysis = (
+        db.execute(
+            select(WebsiteAnalysis)
+            .where(WebsiteAnalysis.project_id == project.id)
+            .order_by(WebsiteAnalysis.created_at.desc())
+        )
+        .scalars()
+        .first()
+    )
+    latest_icp = (
+        db.execute(
+            select(IdealCustomerProfile)
+            .where(IdealCustomerProfile.project_id == project.id)
+            .order_by(IdealCustomerProfile.version.desc())
+        )
+        .scalars()
+        .first()
+    )
+
+    website_intel_status = (
+        "completed"
+        if (latest_analysis and latest_analysis.is_approved)
+        else ("in_review" if latest_analysis else "pending")
+    )
+    icp_status = (
+        "completed"
+        if (latest_icp and latest_icp.is_approved)
+        else ("in_review" if latest_icp else "pending")
+    )
 
     return ProjectSummaryAnalytics(
         project_id=project.id,
@@ -286,7 +315,7 @@ def get_project_summary_analytics(
         active_projects=active_projects,
         archived_projects=archived_projects,
         configured_integrations=configured_integrations,
-        # Strict honesty: zero fabricated metrics; real counts populated in Phases 2-6
+        # Strict honesty: zero fabricated metrics; real counts populated in Phases 3-6
         leads_discovered=0,
         qualified_leads=0,
         verified_contacts=0,
@@ -299,8 +328,8 @@ def get_project_summary_analytics(
         conversions=0,
         pipeline_stage_status={
             "business_description": "completed" if has_business_input else "pending",
-            "website_intelligence": "upcoming_phase_2",
-            "ideal_customer_profile": "completed" if has_approved_icp else "upcoming_phase_2",
+            "website_intelligence": website_intel_status,
+            "ideal_customer_profile": icp_status,
             "lead_discovery": "upcoming_phase_3",
             "lead_enrichment": "upcoming_phase_3",
             "opportunity_analysis": "upcoming_phase_4",

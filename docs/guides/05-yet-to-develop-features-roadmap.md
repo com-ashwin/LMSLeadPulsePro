@@ -9,7 +9,7 @@ This document lists **every feature from the Master Project Specification that i
 | Phase | Scope | Current State |
 |---|---|---|
 | **Phase 1** | Architecture, project setup, DB & migrations, auth, AES-256-GCM vault, DB worker, Cloud AI hub, multi-project CRUD, ElevenLabs-inspired SaaS shell, Vercel/GitHub setup | **COMPLETE** |
-| **Phase 2** | Website Intelligence Crawler, Business Analysis Report, Editable ICP Generation | **NOT STARTED** |
+| **Phase 2** | Website Intelligence Crawler (`robots.txt` + SSRF-safe), Business Analysis Report (editable & approvable), Editable ICP Generation & Project Sync | **COMPLETE** |
 | **Phase 3** | Pluggable Lead Discovery (20+ real leads), Contact Enrichment, 6-State Verification, Configurable 0–100 Scoring | **NOT STARTED** |
 | **Phase 4** | Opportunity Intelligence Engine, Multi-Tone AI Pitch Studio (8 tones × 7 formats), Export Engine (CSV/XLSX/PDF/JSON) *(Completes MVP)* | **NOT STARTED** |
 | **Phase 5** | 10-Stage CRM (Table + Kanban), Notes/Reminders/Timeline, OAuth2 Gmail & Outlook + SMTP Campaigns, Approval Gate, Suppression & Reply/Bounce Sync | **NOT STARTED** |

@@ -14,8 +14,8 @@ const STEPS: {
   target: NavSection;
 }[] = [
   { key: 'business_description', title: '1. Business', subtitle: 'Project profile', target: 'projects' },
-  { key: 'website_intelligence', title: '2. Website Intel', subtitle: 'Phase 2 crawler', target: 'projects' },
-  { key: 'ideal_customer_profile', title: '3. ICP Profile', subtitle: 'Phase 2 targeting', target: 'projects' },
+  { key: 'website_intelligence', title: '2. Website Intel', subtitle: 'Crawl & analyze', target: 'website-intelligence' },
+  { key: 'ideal_customer_profile', title: '3. ICP Profile', subtitle: 'Target audience', target: 'website-intelligence' },
   { key: 'lead_discovery', title: '4. Discovery', subtitle: 'Phase 3 sources', target: 'lead-discovery' },
   { key: 'lead_enrichment', title: '5. Enrichment', subtitle: 'Phase 3 contacts', target: 'lead-database' },
   { key: 'opportunity_analysis', title: '6. Opportunities', subtitle: 'Phase 4 signals', target: 'opportunity-intelligence' },
