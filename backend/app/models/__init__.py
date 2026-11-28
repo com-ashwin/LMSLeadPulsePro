@@ -9,6 +9,7 @@ from app.models.leads import (
     Lead,
     LeadScore,
 )
+from app.models.opportunities import Opportunity, Pitch
 from app.models.platform import AuditLog, BackgroundJob, IntegrationConfig
 from app.models.project import DEFAULT_SCORING_WEIGHTS, Project, ProjectMember
 from app.models.user import User
@@ -29,4 +30,6 @@ __all__ = [
     "DecisionMaker",
     "EvidenceRecord",
     "LeadScore",
+    "Opportunity",
+    "Pitch",
 ]

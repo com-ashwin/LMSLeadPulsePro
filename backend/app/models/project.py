@@ -85,6 +85,8 @@ class Project(Base):
         "DiscoveryRun", back_populates="project", cascade="all, delete-orphan"
     )
     leads = relationship("Lead", back_populates="project", cascade="all, delete-orphan")
+    opportunities = relationship("Opportunity", back_populates="project", cascade="all, delete-orphan")
+    pitches = relationship("Pitch", back_populates="project", cascade="all, delete-orphan")
 
 
 class ProjectMember(Base):

@@ -97,6 +97,8 @@ class Lead(Base):
     decision_makers = relationship("DecisionMaker", back_populates="lead", cascade="all, delete-orphan")
     evidence_records = relationship("EvidenceRecord", back_populates="lead", cascade="all, delete-orphan")
     score = relationship("LeadScore", back_populates="lead", uselist=False, cascade="all, delete-orphan")
+    opportunities = relationship("Opportunity", back_populates="lead", cascade="all, delete-orphan")
+    pitches = relationship("Pitch", back_populates="lead", cascade="all, delete-orphan")
 
 
 class DecisionMaker(Base):

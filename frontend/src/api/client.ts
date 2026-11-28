@@ -10,11 +10,15 @@ import type {
   DatabaseTestResponse,
   DiscoveryProviderCatalogItem,
   DiscoveryRun,
+  ExportFormat,
   HealthStatus,
   IdealCustomerProfile,
   IntegrationConfig,
   Lead,
   LeadListResponse,
+  Opportunity,
+  Pitch,
+  PitchCatalog,
   Project,
   ProjectPayload,
   ProjectSummaryAnalytics,
@@ -345,4 +349,135 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+
+  analyzeLeadOpportunities: (
+    projectId: string,
+    leadId: string,
+    payload: { use_ai?: boolean; max_pages?: number } = {},
+  ) =>
+    request<Opportunity[]>(`/projects/${projectId}/leads/${leadId}/analyze-opportunities`, {
+      method: 'POST',
+      body: JSON.stringify({ use_ai: payload.use_ai ?? true, max_pages: payload.max_pages ?? 3 }),
+    }),
+
+  batchAnalyzeOpportunities: (
+    projectId: string,
+    payload: { lead_ids?: string[]; limit?: number; use_ai?: boolean },
+  ) =>
+    request<{ processed: number; opportunities_created: number; warnings_count: number }>(
+      `/projects/${projectId}/opportunities/batch-analyze`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+    ),
+
+  listOpportunities: (
+    projectId: string,
+    params?: { leadId?: string; includeDismissed?: boolean },
+  ) => {
+    const qs = new URLSearchParams();
+    if (params?.leadId) qs.set('lead_id', params.leadId);
+    if (params?.includeDismissed) qs.set('include_dismissed', 'true');
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return request<Opportunity[]>(`/projects/${projectId}/opportunities${suffix}`);
+  },
+
+  updateOpportunity: (
+    projectId: string,
+    opportunityId: string,
+    payload: Partial<Opportunity>,
+  ) =>
+    request<Opportunity>(`/projects/${projectId}/opportunities/${opportunityId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+
+  getPitchCatalog: () => request<PitchCatalog>('/pitches/catalog'),
+
+  generatePitch: (
+    projectId: string,
+    leadId: string,
+    payload: {
+      tone: string;
+      pitch_format: string;
+      opportunity_id?: string | null;
+      custom_tone_instruction?: string | null;
+      additional_context?: string | null;
+      use_ai?: boolean;
+    },
+  ) =>
+    request<Pitch>(`/projects/${projectId}/leads/${leadId}/pitches/generate`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  listPitches: (
+    projectId: string,
+    params?: { leadId?: string; status?: string },
+  ) => {
+    const qs = new URLSearchParams();
+    if (params?.leadId) qs.set('lead_id', params.leadId);
+    if (params?.status) qs.set('status', params.status);
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return request<Pitch[]>(`/projects/${projectId}/pitches${suffix}`);
+  },
+
+  updatePitch: (
+    projectId: string,
+    pitchId: string,
+    payload: {
+      subject_line?: string;
+      body?: string;
+      call_to_action?: string;
+      approve?: boolean;
+      status?: 'draft' | 'approved' | 'archived';
+    },
+  ) =>
+    request<Pitch>(`/projects/${projectId}/pitches/${pitchId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+
+  deletePitch: (projectId: string, pitchId: string) =>
+    request<void>(`/projects/${projectId}/pitches/${pitchId}`, { method: 'DELETE' }),
+
+  downloadExport: async (
+    projectId: string,
+    payload: {
+      format: ExportFormat;
+      lead_ids?: string[];
+      priority?: string;
+      stage?: string;
+      search?: string;
+    },
+  ): Promise<void> => {
+    const { access } = getStoredTokens();
+    const headers = new Headers({ 'Content-Type': 'application/json' });
+    if (access) headers.set('Authorization', `Bearer ${access}`);
+    const res = await fetch(`${API_BASE}/projects/${projectId}/exports`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      if (res.status === 401 && unauthorizedHandler) {
+        clearTokens();
+        unauthorizedHandler('Session expired.');
+      }
+      throw new ApiError(res.status, `Export failed with status ${res.status}`);
+    }
+    const blob = await res.blob();
+    const disp = res.headers.get('content-disposition') ?? '';
+    const match = disp.match(/filename="?([^"]+)"?/i);
+    const filename = match?.[1] ?? `leadpulse-export.${payload.format}`;
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = filename;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    URL.revokeObjectURL(url);
+  },
 };

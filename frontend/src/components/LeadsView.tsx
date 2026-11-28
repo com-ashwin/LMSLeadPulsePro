@@ -4,6 +4,7 @@ import {
   Building2,
   CheckCircle2,
   Database,
+  Download,
   ExternalLink,
   Filter,
   Loader2,
@@ -22,6 +23,7 @@ import {
 import { api, ApiError } from '../api/client';
 import type {
   Contact,
+  ExportFormat,
   Lead,
   NavSection,
   Project,
@@ -94,6 +96,7 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
   const [weightsModalOpen, setWeightsModalOpen] = useState(false);
   const [weightsDraft, setWeightsDraft] = useState<ScoringWeights>(DEFAULT_WEIGHTS);
   const [savingWeights, setSavingWeights] = useState(false);
+  const [exporting, setExporting] = useState<ExportFormat | null>(null);
 
   const loadLeads = useCallback(async () => {
     if (!activeProject) return;
@@ -220,6 +223,26 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
     }
   };
 
+  const handleExport = async (fmt: ExportFormat) => {
+    if (!activeProject) return;
+    setExporting(fmt);
+    setError(null);
+    setNotice(null);
+    try {
+      await api.downloadExport(activeProject.id, {
+        format: fmt,
+        search: search.trim() || undefined,
+        priority: priorityFilter !== 'all' ? priorityFilter : undefined,
+        stage: stageFilter !== 'all' ? stageFilter : undefined,
+      });
+      setNotice(`Exported ${total} matching lead(s) as .${fmt.toUpperCase()}.`);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Export failed');
+    } finally {
+      setExporting(null);
+    }
+  };
+
   if (!activeProject) {
     return (
       <div className="bg-white rounded-2xl border border-[#E6E4DD] p-8 text-center">
@@ -289,6 +312,23 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
             <Radar className="w-3.5 h-3.5" />
             Discover Leads
           </button>
+          <div className="inline-flex items-center rounded-lg border border-[#E6E4DD] bg-white p-0.5 gap-0.5">
+            <span className="px-2 text-[10px] font-mono uppercase text-[#5C605C] inline-flex items-center gap-1">
+              <Download className="w-3 h-3" />
+              Export
+            </span>
+            {(['csv', 'xlsx', 'pdf', 'json'] as ExportFormat[]).map((fmt) => (
+              <button
+                key={fmt}
+                type="button"
+                disabled={exporting !== null || total === 0}
+                onClick={() => void handleExport(fmt)}
+                className="h-7 px-2 rounded-md text-[10px] font-mono uppercase font-medium text-[#1C1B18] hover:bg-[#FAF9F6] disabled:opacity-40"
+              >
+                {exporting === fmt ? '...' : fmt}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 

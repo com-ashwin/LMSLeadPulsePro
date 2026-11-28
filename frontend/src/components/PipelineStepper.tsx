@@ -18,8 +18,8 @@ const STEPS: {
   { key: 'ideal_customer_profile', title: '3. ICP Profile', subtitle: 'Target audience', target: 'website-intelligence' },
   { key: 'lead_discovery', title: '4. Discovery', subtitle: 'OSM, Places & CSV', target: 'lead-discovery' },
   { key: 'lead_enrichment', title: '5. Enrichment', subtitle: 'Verify & score leads', target: 'lead-database' },
-  { key: 'opportunity_analysis', title: '6. Opportunities', subtitle: 'Phase 4 signals', target: 'opportunity-intelligence' },
-  { key: 'pitch_studio', title: '7. Pitch Studio', subtitle: 'Phase 4 stories', target: 'pitch-studio' },
+  { key: 'opportunity_analysis', title: '6. Opportunities', subtitle: 'Site & UX signals', target: 'opportunity-intelligence' },
+  { key: 'pitch_studio', title: '7. Pitch Studio', subtitle: '8 tones × 7 formats', target: 'pitch-studio' },
   { key: 'outreach_campaigns', title: '8. Outreach', subtitle: 'Phase 5 sequences', target: 'campaigns' },
   { key: 'conversion_tracking', title: '9. Conversion', subtitle: 'Phase 5 CRM', target: 'analytics' },
 ];

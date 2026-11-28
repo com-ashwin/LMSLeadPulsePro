@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -21,7 +22,12 @@ async def lifespan(_app: FastAPI):
     settings = get_settings()
     configure_logging()
     # Ensure schema exists in zero-config dev runs; production uses `alembic upgrade head`.
-    Base.metadata.create_all(bind=engine)
+    try:
+        Base.metadata.create_all(bind=engine)
+    except Exception as exc:
+        logging.getLogger("leadpulse.startup").warning(
+            "Startup schema check deferred cleanly: %s", type(exc).__name__
+        )
 
     stop_event = asyncio.Event()
     worker_task: asyncio.Task | None = None

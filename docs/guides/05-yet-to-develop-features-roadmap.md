@@ -11,7 +11,7 @@ This document lists **every feature from the Master Project Specification that i
 | **Phase 1** | Architecture, project setup, DB & migrations, auth, AES-256-GCM vault, DB worker, Cloud AI hub, multi-project CRUD, ElevenLabs-inspired SaaS shell, Vercel/GitHub setup | **COMPLETE** |
 | **Phase 2** | Website Intelligence Crawler (`robots.txt` + SSRF-safe), Business Analysis Report (editable & approvable), Editable ICP Generation & Project Sync | **COMPLETE** |
 | **Phase 3** | Pluggable Lead Discovery (20+ real leads), Contact Enrichment, 6-State Verification, Configurable 0–100 Scoring | **COMPLETE** |
-| **Phase 4** | Opportunity Intelligence Engine, Multi-Tone AI Pitch Studio (8 tones × 7 formats), Export Engine (CSV/XLSX/PDF/JSON) *(Completes MVP)* | **NOT STARTED** |
+| **Phase 4** | Opportunity Intelligence Engine, Multi-Tone AI Pitch Studio (8 tones × 7 formats), Export Engine (CSV/XLSX/PDF/JSON) *(Completes MVP)* | **COMPLETE** |
 | **Phase 5** | 10-Stage CRM (Table + Kanban), Notes/Reminders/Timeline, OAuth2 Gmail & Outlook + SMTP Campaigns, Approval Gate, Suppression & Reply/Bounce Sync | **NOT STARTED** |
 | **Phase 6** | Full Analytics Dashboard Charts, India DPDP Retention/Erasure Controls, Full E2E Test Suite & Production Hardening | **NOT STARTED** |
 
@@ -50,7 +50,7 @@ This document lists **every feature from the Master Project Specification that i
   - Deterministic + AI-assisted 0–100 scoring across 8 user-configurable criteria (`icp_match`, `industry_relevance`, `business_compatibility`, `opportunity_strength`, `company_size_compatibility`, `geographic_compatibility`, `contact_availability`, `data_confidence`).
   - Displays overall score, per-factor breakdown, plain-language explanation, and priority tier. Missing data never adds positive score.
 
-### Phase 4 — Opportunity Intelligence, Pitch Studio & MVP Exports (Yet to Develop)
+### Phase 4 — Opportunity Intelligence, Pitch Studio & MVP Exports *(Completed in Phase 4)*
 - **Opportunity Intelligence Engine (`services/signals.py` & `agents/opportunity_intelligence.py`):**
   - Passive website & UX inspection (SSL/HTTPS state, mobile viewport, slow response, missing online booking/enquiry/lead-capture form, outdated copyright/tech hints, missing analytics/chat/self-service cues).
   - Generates structured opportunities citing: title, **observed website evidence**, **source URL**, explanation, confidence level, **differentiation between observed fact vs hypothesis vs unknown**, how the user's product helps, suggested approach, and pitching angle.

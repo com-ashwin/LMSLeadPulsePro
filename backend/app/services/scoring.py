@@ -73,6 +73,8 @@ def compute_lead_score(
     contacts: list[Contact],
     decision_makers: list[DecisionMaker],
     raw_weights: dict[str, int] | None = None,
+    opportunities_count: int = 0,
+    observed_fact_opps: int = 0,
 ) -> LeadScore:
     """Compute a reproducible 0-100 LeadScore where missing data strictly scores 0."""
     weights = _normalize_weights(raw_weights)
@@ -155,10 +157,13 @@ def compute_lead_score(
         else ("Partial business profile observed." if compat_ratio > 0 else "Missing website and description."),
     )
 
-    # 4. Preliminary Opportunity Strength (strictly factual pre-Phase-4 indicators)
+    # 4. Opportunity Strength (live Phase 4 Opportunity Intelligence or preliminary pre-Phase-4 factual cues)
     opp_note = "Pending deep Phase 4 Opportunity Intelligence inspection."
     opp_ratio = 0.0
-    if not lead.website_url:
+    if opportunities_count > 0:
+        opp_ratio = min(1.0, 0.45 + 0.15 * opportunities_count + 0.1 * observed_fact_opps)
+        opp_note = f"{opportunities_count} evidence-backed opportunity item(s) detected ({observed_fact_opps} observed fact(s))."
+    elif not lead.website_url:
         opp_ratio = 0.6
         opp_note = "No public website listed on discovery record (potential digital presence opportunity)."
     elif lead.website_url.startswith("http://"):

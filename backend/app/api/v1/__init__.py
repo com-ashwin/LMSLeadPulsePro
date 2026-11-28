@@ -9,6 +9,7 @@ from app.api.v1 import (
     integrations,
     intelligence,
     jobs,
+    phase4,
     projects,
     system_db,
 )
@@ -21,4 +22,5 @@ api_router.include_router(projects.router, prefix="/projects", tags=["projects"]
 api_router.include_router(integrations.router, tags=["integrations"])
 api_router.include_router(intelligence.router, tags=["intelligence"])
 api_router.include_router(discovery.router, tags=["discovery"])
+api_router.include_router(phase4.router, tags=["opportunities-pitches-exports"])
 api_router.include_router(jobs.router, tags=["jobs"])

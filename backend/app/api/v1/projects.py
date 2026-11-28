@@ -337,6 +337,22 @@ def get_project_summary_analytics(
         .where(Lead.project_id == project.id, Lead.enrichment_status == "enriched")
     ).scalar_one()
 
+    from app.models.opportunities import Opportunity, Pitch
+
+    opportunities_count = db.execute(
+        select(func.count())
+        .select_from(Opportunity)
+        .where(Opportunity.project_id == project.id, Opportunity.is_dismissed.is_(False))
+    ).scalar_one()
+    pitches_count = db.execute(
+        select(func.count()).select_from(Pitch).where(Pitch.project_id == project.id)
+    ).scalar_one()
+    approved_pitches_count = db.execute(
+        select(func.count())
+        .select_from(Pitch)
+        .where(Pitch.project_id == project.id, Pitch.status == "approved")
+    ).scalar_one()
+
     return ProjectSummaryAnalytics(
         project_id=project.id,
         total_projects=total_projects,
@@ -346,8 +362,8 @@ def get_project_summary_analytics(
         leads_discovered=leads_count,
         qualified_leads=qualified_count,
         verified_contacts=verified_contacts_count,
-        opportunities_detected=0,
-        pitches_generated=0,
+        opportunities_detected=opportunities_count,
+        pitches_generated=pitches_count,
         active_campaigns=0,
         emails_sent=0,
         replies_received=0,
@@ -361,8 +377,10 @@ def get_project_summary_analytics(
             "lead_enrichment": "completed"
             if enriched_count > 0
             else ("pending" if leads_count > 0 else "pending"),
-            "opportunity_analysis": "upcoming_phase_4",
-            "pitch_studio": "upcoming_phase_4",
+            "opportunity_analysis": "completed" if opportunities_count > 0 else "pending",
+            "pitch_studio": "completed"
+            if approved_pitches_count > 0
+            else ("in_review" if pitches_count > 0 else "pending"),
             "outreach_campaigns": "upcoming_phase_5",
             "conversion_tracking": "upcoming_phase_5",
         },

@@ -409,3 +409,65 @@ export interface ScoringWeights {
   contact_availability: number;
   data_confidence: number;
 }
+
+export interface Opportunity {
+  id: string;
+  project_id: string;
+  lead_id: string;
+  opportunity_type: string;
+  title: string;
+  observed_evidence: string;
+  source_url: string | null;
+  explanation: string;
+  confidence_level: 'high' | 'medium' | 'low' | string;
+  fact_classification: 'observed_fact' | 'hypothesis' | 'unknown' | string;
+  how_product_helps: string;
+  suggested_approach: string;
+  recommended_pitch_angle: string;
+  generation_mode: string;
+  is_dismissed: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface BatchAnalyzeOpportunitiesResponse {
+  processed: number;
+  opportunities_created: number;
+  warnings_count: number;
+}
+
+export interface PitchCatalogOption {
+  id: string;
+  label: string;
+  desc: string;
+}
+
+export interface PitchCatalog {
+  tones: PitchCatalogOption[];
+  formats: PitchCatalogOption[];
+}
+
+export interface Pitch {
+  id: string;
+  project_id: string;
+  lead_id: string;
+  opportunity_id: string | null;
+  tone: string;
+  custom_tone_instruction: string | null;
+  pitch_format: string;
+  subject_line: string;
+  body: string;
+  call_to_action: string;
+  key_points: string[];
+  cited_evidence_ids: string[];
+  cited_source_urls: string[];
+  fact_check_passed: boolean;
+  fact_check_warnings: string[];
+  generation_mode: string;
+  status: 'draft' | 'approved' | 'archived' | string;
+  approved_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export type ExportFormat = 'csv' | 'xlsx' | 'pdf' | 'json';

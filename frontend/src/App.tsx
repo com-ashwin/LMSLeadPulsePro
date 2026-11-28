@@ -6,6 +6,8 @@ import { DiscoveryView } from './components/DiscoveryView';
 import { IntegrationsView } from './components/IntegrationsView';
 import { IntelligenceView } from './components/IntelligenceView';
 import { LeadsView } from './components/LeadsView';
+import { OpportunityView } from './components/OpportunityView';
+import { PitchStudioView } from './components/PitchStudioView';
 import { ProjectModal } from './components/ProjectModal';
 import { ProjectsView } from './components/ProjectsView';
 import { SettingsView } from './components/SettingsView';
@@ -28,6 +30,10 @@ export function App() {
   const [authChecking, setAuthChecking] = useState(true);
   const [health, setHealth] = useState<HealthStatus | null>(null);
   const [section, setSection] = useState<NavSection>('dashboard');
+  const [pitchTarget, setPitchTarget] = useState<{
+    leadId?: string | null;
+    opportunityId?: string | null;
+  }>({});
 
   const [projects, setProjects] = useState<Project[]>([]);
   const [activeProject, setActiveProject] = useState<Project | null>(null);
@@ -274,18 +280,18 @@ export function App() {
           )}
 
           {section === 'opportunity-intelligence' && (
-            <UpcomingPhaseView
-              title="Opportunity Intelligence Engine"
-              phaseLabel="Phase 4"
-              description="Identify evidence-backed reasons why a prospect benefits from your product — separating observed website facts from hypotheses."
-              deliverables={[
-                'Passive website & UX gap inspection (SSL, mobile, booking, lead capture)',
-                'Exact evidence snippets & source URL citations per opportunity',
-                'Confidence classification (observed fact vs hypothesis)',
-                'Tailored solution mapping and recommended pitching angles',
-              ]}
+            <OpportunityView
               activeProject={activeProject}
               onNavigate={setSection}
+              onOpportunitiesUpdated={async () => {
+                if (activeProject) {
+                  await refreshAnalytics(activeProject.id);
+                }
+              }}
+              onStartPitchForOpportunity={(targetLeadId, targetOpportunityId) => {
+                setPitchTarget({ leadId: targetLeadId, opportunityId: targetOpportunityId });
+                setSection('pitch-studio');
+              }}
             />
           )}
 
@@ -303,18 +309,16 @@ export function App() {
           )}
 
           {section === 'pitch-studio' && (
-            <UpcomingPhaseView
-              title="AI Pitching Studio"
-              phaseLabel="Phase 4"
-              description="Generate evidence-grounded, personalized outreach stories across 8 tones and 7 formats with automated no-fabrication verification."
-              deliverables={[
-                '8 tones (Professional, Consultative, Direct, Enterprise, etc.)',
-                '7 formats (Cold Email, Follow-up, LinkedIn, WhatsApp, Proposal, Meeting)',
-                'Strict fact-checking against observed prospect evidence',
-                'Edit, regenerate, approve, copy, and export workflows',
-              ]}
+            <PitchStudioView
               activeProject={activeProject}
+              initialLeadId={pitchTarget.leadId}
+              initialOpportunityId={pitchTarget.opportunityId}
               onNavigate={setSection}
+              onPitchUpdated={async () => {
+                if (activeProject) {
+                  await refreshAnalytics(activeProject.id);
+                }
+              }}
             />
           )}
 

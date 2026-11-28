@@ -25,9 +25,9 @@ const NAV_ITEMS: { id: NavSection; label: string; icon: React.ComponentType<{ cl
   { id: 'projects', label: 'Projects', icon: FolderKanban },
   { id: 'website-intelligence', label: 'Website Intel & ICP', icon: Globe },
   { id: 'lead-discovery', label: 'Lead Discovery', icon: Radar },
-  { id: 'opportunity-intelligence', label: 'Opportunity Intelligence', icon: Lightbulb, phase: 'P4' },
+  { id: 'opportunity-intelligence', label: 'Opportunity Intelligence', icon: Lightbulb },
   { id: 'lead-database', label: 'Lead Database', icon: Database },
-  { id: 'pitch-studio', label: 'Pitch Studio', icon: Sparkles, phase: 'P4' },
+  { id: 'pitch-studio', label: 'Pitch Studio', icon: Sparkles },
   { id: 'campaigns', label: 'Campaigns', icon: Send, phase: 'P5' },
   { id: 'analytics', label: 'Analytics', icon: BarChart3, phase: 'P6' },
   { id: 'integrations', label: 'Integrations', icon: Cpu },
@@ -47,7 +47,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeSection, onSelect, healt
               LeadPulse
             </span>
             <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-medium bg-[#F4F4F0] text-[#5C605C]">
-              PHASE 3
+              PHASE 4
             </span>
           </div>
         </div>
