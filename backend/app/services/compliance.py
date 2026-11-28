@@ -124,7 +124,13 @@ def add_suppression_entry(
     return entry
 
 
-def append_compliance_footer(body: str, *, physical_address: str, unsubscribe_url: str) -> str:
+def append_compliance_footer(
+    body: str, *, physical_address: str, unsubscribe_url: str, replace: bool = False
+) -> str:
     clean = body.rstrip()
+    if replace and "\n\n---\n" in clean:
+        head, tail = clean.rsplit("\n\n---\n", 1)
+        if "Unsubscribe:" in tail:
+            clean = head.rstrip()
     footer = f"\n\n---\n{physical_address.strip()}\nUnsubscribe: {unsubscribe_url}"
-    return clean if "Unsubscribe:" in clean else f"{clean}{footer}"
+    return clean if (not replace and "Unsubscribe:" in clean) else f"{clean}{footer}"

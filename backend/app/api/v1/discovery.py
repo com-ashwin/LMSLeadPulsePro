@@ -168,6 +168,7 @@ def list_project_leads(
     search: str | None = Query(default=None),
     priority: str | None = Query(default=None),
     stage: str | None = Query(default=None),
+    sort_by: str = Query(default="score_desc"),
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
     project_access: tuple[Project, str] = Depends(get_project_with_access),
@@ -200,11 +201,17 @@ def list_project_leads(
         stmt = stmt.join(LeadScore, LeadScore.lead_id == Lead.id).where(LeadScore.priority == priority)
 
     all_matching = db.execute(stmt.order_by(Lead.created_at.desc())).scalars().all()
-    # Sort high score first cleanly
-    all_matching.sort(
-        key=lambda item: (item.score.overall_score if item.score else -1.0, item.created_at),
-        reverse=True,
-    )
+    if sort_by == "score_asc":
+        all_matching.sort(key=lambda item: (item.score.overall_score if item.score else 999.0, item.created_at))
+    elif sort_by == "company_asc":
+        all_matching.sort(key=lambda item: item.company_name.lower())
+    elif sort_by == "newest":
+        all_matching.sort(key=lambda item: item.created_at, reverse=True)
+    else:
+        all_matching.sort(
+            key=lambda item: (item.score.overall_score if item.score else -1.0, item.created_at),
+            reverse=True,
+        )
     page = all_matching[offset : offset + limit]
     return LeadListResponse(
         items=[LeadResponse.model_validate(item) for item in page],

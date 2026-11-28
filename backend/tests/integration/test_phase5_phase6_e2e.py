@@ -107,15 +107,27 @@ def test_phase5_and_phase6_full_e2e_workflow(client: TestClient) -> None:
     lead_a = next(item for item in leads if item["company_name"] == "Alpha Ops")
     lead_b = next(item for item in leads if item["company_name"] == "Beta Clinics")
 
-    # 2. CRM 10-Stage Kanban transition, tags, notes, and reminders
+    # 2. CRM 10-Stage Kanban transition, tags, multi-user assignee, sorting, notes, and reminders
+    members = client.get(f"/api/v1/projects/{pid}/members", headers=headers).json()
+    assert len(members) >= 1
+    owner_uid = members[0]["user_id"]
+
+    sorted_alpha = client.get(f"/api/v1/projects/{pid}/leads?sort_by=company_asc", headers=headers).json()["items"]
+    assert [x["company_name"] for x in sorted_alpha] == ["Alpha Ops", "Beta Clinics"]
+
     crm_up = client.patch(
         f"/api/v1/projects/{pid}/leads/{lead_a['id']}/crm",
         headers=headers,
-        json={"pipeline_stage": "contact_identified", "tags": ["enterprise", "priority-q4"]},
+        json={
+            "pipeline_stage": "contact_identified",
+            "tags": ["enterprise", "priority-q4"],
+            "assigned_to_user_id": owner_uid,
+        },
     )
     assert crm_up.status_code == 200
     assert crm_up.json()["pipeline_stage"] == "contact_identified"
     assert crm_up.json()["tags"] == ["enterprise", "priority-q4"]
+    assert crm_up.json()["assigned_to_user_id"] == owner_uid
 
     note = client.post(
         f"/api/v1/projects/{pid}/leads/{lead_a['id']}/notes",
@@ -164,12 +176,13 @@ def test_phase5_and_phase6_full_e2e_workflow(client: TestClient) -> None:
     # Cannot approve email campaign without physical postal address
     assert client.post(f"/api/v1/projects/{pid}/campaigns/{cid}/approve", headers=headers).status_code == 400
 
-    # Add postal address & approve
-    client.patch(
+    # Add postal address & verify footer updates cleanly, then approve
+    patched_addr = client.patch(
         f"/api/v1/projects/{pid}/campaigns/{cid}",
         headers=headers,
         json={"physical_postal_address": "100 Congress Ave, Austin TX 78701"},
-    )
+    ).json()
+    assert all("100 Congress Ave, Austin TX 78701" in m["body_rendered"] for m in patched_addr["messages"])
     approved = client.post(f"/api/v1/projects/{pid}/campaigns/{cid}/approve", headers=headers)
     assert approved.status_code == 200
     assert approved.json()["status"] == "scheduled"
@@ -247,6 +260,31 @@ def test_phase5_and_phase6_full_e2e_workflow(client: TestClient) -> None:
     assert erased.status_code == 200
     assert erased.json()["erased"] == 1
     assert client.get(f"/api/v1/projects/{pid}/leads/{lead_b['id']}", headers=headers).status_code == 404
+
+    # 6. Multi-step Follow-up Sequence & Date-range Analytics Filter
+    seq_camp = client.post(
+        f"/api/v1/projects/{pid}/campaigns",
+        headers=headers,
+        json={
+            "name": "Multi-Step Sequence Test",
+            "channel": "email",
+            "delivery_provider": "manual",
+            "physical_postal_address": "100 Congress Ave, Austin TX 78701",
+            "follow_up_delay_days": 3,
+            "lead_ids": [lead_a["id"]],
+        },
+    ).json()
+    assert len(seq_camp["messages"]) == 2
+    assert sorted(m["step_number"] for m in seq_camp["messages"]) == [1, 2]
+
+    # Date filter window excluding future dates confirms filter param behavior
+    future_from = (datetime.now(timezone.utc) + timedelta(days=5)).isoformat()
+    filtered_dash = client.get(
+        f"/api/v1/projects/{pid}/analytics/dashboard",
+        params={"date_from": future_from},
+        headers=headers,
+    ).json()
+    assert filtered_dash["leads_discovered"] == 0
 
     # Retention sweep + DPDP user data portability export
     assert client.post(f"/api/v1/projects/{pid}/compliance/retention-sweep", headers=headers).status_code == 200

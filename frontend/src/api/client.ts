@@ -28,6 +28,7 @@ import type {
   ProjectPayload,
   ProjectSummaryAnalytics,
   RetentionPolicy,
+  ProjectMemberOption,
   ScoringWeights,
   SuppressionEntry,
   TokenPairResponse,
@@ -291,6 +292,7 @@ export const api = {
       search?: string;
       priority?: string;
       stage?: string;
+      sort_by?: string;
       limit?: number;
       offset?: number;
     },
@@ -299,6 +301,7 @@ export const api = {
     if (params?.search) qs.set('search', params.search);
     if (params?.priority && params.priority !== 'all') qs.set('priority', params.priority);
     if (params?.stage && params.stage !== 'all') qs.set('stage', params.stage);
+    if (params?.sort_by) qs.set('sort_by', params.sort_by);
     if (params?.limit !== undefined) qs.set('limit', String(params.limit));
     if (params?.offset !== undefined) qs.set('offset', String(params.offset));
     const suffix = qs.toString() ? `?${qs.toString()}` : '';
@@ -488,6 +491,9 @@ export const api = {
     URL.revokeObjectURL(url);
   },
 
+  listProjectMembers: (projectId: string) =>
+    request<ProjectMemberOption[]>(`/projects/${projectId}/members`),
+
   updateLeadCrm: (
     projectId: string,
     leadId: string,
@@ -572,6 +578,9 @@ export const api = {
       use_approved_pitches?: boolean;
       fallback_subject?: string;
       fallback_body?: string;
+      follow_up_delay_days?: number;
+      follow_up_subject?: string;
+      follow_up_body?: string;
       notes?: string;
     },
   ) =>
@@ -614,12 +623,20 @@ export const api = {
 
   getAnalyticsDashboard: (
     projectId: string,
-    params?: { industry?: string; location?: string; campaign_id?: string },
+    params?: {
+      industry?: string;
+      location?: string;
+      campaign_id?: string;
+      date_from?: string;
+      date_to?: string;
+    },
   ) => {
     const qs = new URLSearchParams();
     if (params?.industry && params.industry !== 'all') qs.set('industry', params.industry);
     if (params?.location && params.location !== 'all') qs.set('location', params.location);
     if (params?.campaign_id && params.campaign_id !== 'all') qs.set('campaign_id', params.campaign_id);
+    if (params?.date_from) qs.set('date_from', new Date(`${params.date_from}T00:00:00Z`).toISOString());
+    if (params?.date_to) qs.set('date_to', new Date(`${params.date_to}T23:59:59Z`).toISOString());
     const suffix = qs.toString() ? `?${qs.toString()}` : '';
     return request<AnalyticsDashboard>(`/projects/${projectId}/analytics/dashboard${suffix}`);
   },

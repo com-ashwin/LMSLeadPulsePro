@@ -20,7 +20,7 @@ from app.models.crm_campaigns import (
 )
 from app.models.leads import Lead
 from app.models.opportunities import Pitch
-from app.models.project import Project
+from app.models.project import Project, ProjectMember
 from app.models.user import User
 from app.providers.email import EmailDeliveryError, EmailPayload, resolve_email_provider
 from app.schemas.leads import LeadResponse
@@ -33,6 +33,7 @@ from app.schemas.phase5_6 import (
     LeadCRMUpdateRequest,
     LeadNoteCreateRequest,
     LeadNoteResponse,
+    ProjectMemberOption,
     ReminderCreateRequest,
     ReminderResponse,
     ReminderUpdateRequest,
@@ -90,6 +91,37 @@ def _load_campaign(db: Session, project_id: str, campaign_id: str) -> Campaign:
 # ---------------------------------------------------------------------------
 # 10-Stage Lead CRM, Notes & Follow-Up Reminders
 # ---------------------------------------------------------------------------
+
+
+@router.get("/projects/{project_id}/members", response_model=list[ProjectMemberOption])
+def list_project_members(
+    project_access: tuple[Project, str] = Depends(get_project_with_access),
+    db: Session = Depends(get_db),
+) -> list[ProjectMemberOption]:
+    """List workspace members eligible for multi-user CRM lead assignment."""
+    project, _ = project_access
+    owner = db.get(User, project.owner_id)
+    members_by_uid: dict[str, ProjectMemberOption] = {}
+    if owner is not None:
+        members_by_uid[owner.id] = ProjectMemberOption(
+            user_id=owner.id,
+            full_name=owner.full_name,
+            email=owner.email,
+            role="owner",
+        )
+    rows = db.execute(
+        select(ProjectMember, User)
+        .join(User, User.id == ProjectMember.user_id)
+        .where(ProjectMember.project_id == project.id)
+    ).all()
+    for pm, u in rows:
+        members_by_uid[u.id] = ProjectMemberOption(
+            user_id=u.id,
+            full_name=u.full_name,
+            email=u.email,
+            role=pm.role,
+        )
+    return list(members_by_uid.values())
 
 
 @router.patch("/projects/{project_id}/leads/{lead_id}/crm", response_model=LeadResponse)
@@ -416,6 +448,16 @@ def create_campaign(
         stmt = stmt.where(Lead.id.in_(payload.lead_ids))
     leads = db.execute(stmt.order_by(Lead.created_at.desc())).scalars().all()
 
+    steps = list(payload.sequence_steps_json or [{"step": 1, "delay_days": 0, "label": "Initial Outreach"}])
+    if payload.follow_up_delay_days and len(steps) < 2:
+        steps.append(
+            {
+                "step": 2,
+                "delay_days": payload.follow_up_delay_days,
+                "label": f"Follow-up (+{payload.follow_up_delay_days}d)",
+            }
+        )
+
     campaign = Campaign(
         project_id=project.id,
         name=payload.name.strip(),
@@ -428,7 +470,7 @@ def create_campaign(
         physical_postal_address=payload.physical_postal_address.strip(),
         daily_send_limit=payload.daily_send_limit,
         hourly_send_limit=payload.hourly_send_limit,
-        sequence_steps_json=payload.sequence_steps_json or [{"step": 1, "delay_days": 0, "label": "Initial Outreach"}],
+        sequence_steps_json=steps,
         notes=payload.notes.strip(),
     )
     db.add(campaign)
@@ -436,6 +478,7 @@ def create_campaign(
 
     base_url = str(request.base_url).rstrip("/")
     postal = campaign.physical_postal_address or "Business Correspondence Address Pending Before Send"
+    now = datetime.now(timezone.utc)
 
     for lead in leads:
         emails = [c for c in lead.contacts if c.contact_type == "email"]
@@ -469,6 +512,35 @@ def create_campaign(
             )
         )
 
+        if payload.follow_up_delay_days:
+            fu_subj_tpl = payload.follow_up_subject.strip() or f"Re: {subj}"
+            fu_body_tpl = (
+                payload.follow_up_body.strip()
+                or "Following up briefly on my earlier note regarding {{company_name}}. Happy to share a 2-minute summary if useful."
+            )
+            fu_subj = _render_template(fu_subj_tpl, lead, project)
+            fu_body_raw = _render_template(fu_body_tpl, lead, project)
+            fu_rendered = (
+                append_compliance_footer(fu_body_raw, physical_address=postal, unsubscribe_url=unsub_url)
+                if payload.channel == "email"
+                else fu_body_raw
+            )
+            db.add(
+                CampaignMessage(
+                    project_id=project.id,
+                    campaign_id=campaign.id,
+                    lead_id=lead.id,
+                    pitch_id=None,
+                    step_number=2,
+                    recipient_email=recipient,
+                    subject_line=fu_subj[:300],
+                    body_rendered=fu_rendered,
+                    unsubscribe_token=unsub_token,
+                    scheduled_for=now + timedelta(days=payload.follow_up_delay_days),
+                    status=initial_msg_status,
+                )
+            )
+
     record_audit_event(
         db,
         action="campaign.created",
@@ -485,6 +557,7 @@ def create_campaign(
 def update_campaign(
     campaign_id: str,
     payload: CampaignUpdateRequest,
+    request: Request,
     project: Project = Depends(require_project_admin),
     db: Session = Depends(get_db),
 ) -> CampaignResponse:
@@ -502,7 +575,17 @@ def update_campaign(
     ):
         val = getattr(payload, field_name)
         if val is not None:
-            setattr(camp, field_name, val)
+            setattr(camp, field_name, val.strip() if isinstance(val, str) else val)
+
+    if payload.physical_postal_address is not None and camp.channel == "email":
+        base_url = str(request.base_url).rstrip("/")
+        postal = camp.physical_postal_address.strip() or "Business Correspondence Address Pending Before Send"
+        for msg in camp.messages:
+            if msg.status in {"queued", "skipped_suppressed"}:
+                unsub_url = f"{base_url}/api/v1/public/unsubscribe?token={msg.unsubscribe_token}"
+                msg.body_rendered = append_compliance_footer(
+                    msg.body_rendered, physical_address=postal, unsubscribe_url=unsub_url, replace=True
+                )
 
     # Editing a previously approved campaign strictly invalidates its approval hash!
     camp.approval_content_hash = None
@@ -639,13 +722,31 @@ async def execute_campaign(
     sent_count = 0
     skipped_suppressed = 0
     failed_count = 0
+    future_scheduled = 0
     warnings: list[str] = []
+
+    replied_lead_ids = {m.lead_id for m in camp.messages if m.status == "replied"}
 
     for msg in camp.messages:
         if msg.status != "queued":
             if msg.status == "skipped_suppressed":
                 skipped_suppressed += 1
             continue
+
+        lead = db.get(Lead, msg.lead_id)
+        if msg.step_number > 1 and (
+            msg.lead_id in replied_lead_ids
+            or (lead and lead.pipeline_stage in {"interested", "meeting_scheduled", "converted", "lost"})
+        ):
+            msg.status = "skipped_suppressed"
+            skipped_suppressed += 1
+            continue
+
+        if msg.scheduled_for is not None:
+            sched = msg.scheduled_for if msg.scheduled_for.tzinfo else msg.scheduled_for.replace(tzinfo=timezone.utc)
+            if sched > now:
+                future_scheduled += 1
+                continue
 
         if msg.recipient_email and is_email_suppressed(db, project.id, msg.recipient_email):
             msg.status = "skipped_suppressed"
@@ -677,7 +778,6 @@ async def execute_campaign(
             msg.provider_message_id = res.provider_message_id
             sent_count += 1
 
-            lead = db.get(Lead, msg.lead_id)
             if lead and lead.pipeline_stage in {"discovered", "qualified", "contact_identified", "pitch_generated"}:
                 lead.pipeline_stage = "contacted"
         except Exception as exc:
@@ -685,10 +785,22 @@ async def execute_campaign(
             msg.error_message = str(exc)[:300]
             failed_count += 1
 
+    if future_scheduled > 0:
+        warnings.append(f"{future_scheduled} follow-up step message(s) remain scheduled for their delay window.")
+
     queued_left = any(m.status == "queued" for m in camp.messages)
     if not queued_left:
         camp.status = "failed" if (sent_count == 0 and failed_count > 0) else "completed"
         camp.completed_at = datetime.now(timezone.utc)
+    elif future_scheduled > 0 and not any(
+        m.status == "queued"
+        and (
+            m.scheduled_for is None
+            or (m.scheduled_for if m.scheduled_for.tzinfo else m.scheduled_for.replace(tzinfo=timezone.utc)) <= now
+        )
+        for m in camp.messages
+    ):
+        camp.status = "scheduled"
     else:
         camp.status = "paused"
 

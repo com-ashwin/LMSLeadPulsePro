@@ -35,6 +35,7 @@ import type {
   LeadNote,
   NavSection,
   Project,
+  ProjectMemberOption,
   ScoringWeights,
 } from '../types/api';
 
@@ -108,6 +109,8 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
   const [search, setSearch] = useState('');
   const [priorityFilter, setPriorityFilter] = useState('all');
   const [stageFilter, setStageFilter] = useState('all');
+  const [sortBy, setSortBy] = useState('score_desc');
+  const [members, setMembers] = useState<ProjectMemberOption[]>([]);
 
   const [selectedLead, setSelectedLead] = useState<Lead | null>(null);
   const [enrichingId, setEnrichingId] = useState<string | null>(null);
@@ -137,6 +140,7 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
         search: search.trim() || undefined,
         priority: priorityFilter,
         stage: stageFilter,
+        sort_by: sortBy,
         limit: 100,
         offset: 0,
       });
@@ -151,12 +155,17 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
     } finally {
       setLoading(false);
     }
-  }, [activeProject, search, priorityFilter, stageFilter, selectedLead]);
+  }, [activeProject, search, priorityFilter, stageFilter, sortBy, selectedLead]);
 
   useEffect(() => {
     void loadLeads();
+    if (activeProject) {
+      void api.listProjectMembers(activeProject.id).then(setMembers).catch(() => setMembers([]));
+    } else {
+      setMembers([]);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeProject?.id, priorityFilter, stageFilter]);
+  }, [activeProject?.id, priorityFilter, stageFilter, sortBy]);
 
   useEffect(() => {
     if (!activeProject || !selectedLead) {
@@ -297,7 +306,7 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
 
   const handleCrmUpdate = async (
     leadId: string,
-    payload: { pipeline_stage?: string; tags?: string[] },
+    payload: { pipeline_stage?: string; tags?: string[]; assigned_to_user_id?: string | null },
   ) => {
     if (!activeProject) return;
     setError(null);
@@ -531,6 +540,17 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
                 {st.label}
               </option>
             ))}
+          </select>
+          <select
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value)}
+            aria-label="Sort leads"
+            className="h-9 px-2.5 rounded-lg bg-[#FAF9F6] border border-[#E6E4DD] text-xs text-[#1C1B18]"
+          >
+            <option value="score_desc">Sort: Highest Score</option>
+            <option value="score_asc">Sort: Lowest Score</option>
+            <option value="newest">Sort: Newest</option>
+            <option value="company_asc">Sort: Company A–Z</option>
           </select>
           <div className="inline-flex items-center rounded-lg border border-[#E6E4DD] bg-[#FAF9F6] p-0.5">
             <button
@@ -1056,6 +1076,28 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
                 </div>
 
                 <div>
+                  <label className="block text-[10px] font-mono uppercase text-[#5C605C] mb-1">
+                    Assigned Owner
+                  </label>
+                  <select
+                    value={selectedLead.assigned_to_user_id ?? ''}
+                    onChange={(e) =>
+                      void handleCrmUpdate(selectedLead.id, {
+                        assigned_to_user_id: e.target.value || null,
+                      })
+                    }
+                    className="w-full h-8 px-2.5 rounded-lg bg-[#FAF9F6] border border-[#E6E4DD] text-xs font-medium"
+                  >
+                    <option value="">Unassigned</option>
+                    {members.map((m) => (
+                      <option key={m.user_id} value={m.user_id}>
+                        {m.full_name} ({m.role})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="sm:col-span-2">
                   <label className="block text-[10px] font-mono uppercase text-[#5C605C] mb-1">
                     Tags (comma-separated)
                   </label>

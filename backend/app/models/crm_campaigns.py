@@ -165,6 +165,7 @@ class CampaignMessage(Base):
     # queued | sent | delivered | bounced | replied | skipped_suppressed | failed
     status: Mapped[str] = mapped_column(String(32), default="queued", index=True, nullable=False)
     provider_message_id: Mapped[str | None] = mapped_column(String(240), nullable=True)
+    scheduled_for: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     replied_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     bounced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

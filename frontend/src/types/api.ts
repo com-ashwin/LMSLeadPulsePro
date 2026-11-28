@@ -486,6 +486,13 @@ export type CRMStage =
   | 'converted'
   | 'lost';
 
+export interface ProjectMemberOption {
+  user_id: string;
+  full_name: string;
+  email: string;
+  role: string;
+}
+
 export interface LeadNote {
   id: string;
   project_id: string;
@@ -528,6 +535,7 @@ export interface CampaignMessage {
   body_rendered: string;
   status: string;
   provider_message_id: string | null;
+  scheduled_for: string | null;
   sent_at: string | null;
   replied_at: string | null;
   bounced_at: string | null;

@@ -67,6 +67,10 @@ export const CampaignsView: React.FC<CampaignsViewProps> = ({
   const [postalAddress, setPostalAddress] = useState('');
   const [dailyLimit, setDailyLimit] = useState(50);
   const [hourlyLimit, setHourlyLimit] = useState(15);
+  const [includeFollowUp, setIncludeFollowUp] = useState(false);
+  const [followUpDelayDays, setFollowUpDelayDays] = useState(3);
+  const [followUpSubject, setFollowUpSubject] = useState('');
+  const [followUpBody, setFollowUpBody] = useState('');
 
   // Suppression quick add
   const [supEmail, setSupEmail] = useState('');
@@ -130,6 +134,9 @@ export const CampaignsView: React.FC<CampaignsViewProps> = ({
         daily_send_limit: dailyLimit,
         hourly_send_limit: hourlyLimit,
         use_approved_pitches: true,
+        follow_up_delay_days: includeFollowUp ? followUpDelayDays : undefined,
+        follow_up_subject: includeFollowUp && followUpSubject.trim() ? followUpSubject.trim() : undefined,
+        follow_up_body: includeFollowUp && followUpBody.trim() ? followUpBody.trim() : undefined,
       });
       setCampaigns((prev) => [created, ...prev]);
       setExpandedId(created.id);
@@ -415,6 +422,61 @@ export const CampaignsView: React.FC<CampaignsViewProps> = ({
             </div>
           </div>
 
+          <div className="pt-1 border-t border-[#E6E4DD] space-y-2.5">
+            <label className="flex items-center gap-2 text-xs text-[#1C1B18] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={includeFollowUp}
+                onChange={(e) => setIncludeFollowUp(e.target.checked)}
+              />
+              <span className="font-medium">Add Step 2 Automated Follow-Up Sequence</span>
+            </label>
+
+            {includeFollowUp && (
+              <div className="p-3 rounded-xl bg-[#FAF9F6] border border-[#E6E4DD] space-y-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="block text-[10px] font-mono uppercase text-[#5C605C] mb-1">
+                      Delay After Step 1 (Days)
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={30}
+                      value={followUpDelayDays}
+                      onChange={(e) => setFollowUpDelayDays(Math.max(1, Number(e.target.value) || 3))}
+                      className="w-full h-8 px-2.5 rounded-lg bg-white border border-[#E6E4DD] text-xs font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-mono uppercase text-[#5C605C] mb-1">
+                      Follow-Up Subject (Optional)
+                    </label>
+                    <input
+                      type="text"
+                      value={followUpSubject}
+                      onChange={(e) => setFollowUpSubject(e.target.value)}
+                      placeholder="Re: {{company_name}}"
+                      className="w-full h-8 px-2.5 rounded-lg bg-white border border-[#E6E4DD] text-xs"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-[10px] font-mono uppercase text-[#5C605C] mb-1">
+                    Follow-Up Message Body (Auto-skipped on reply)
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={followUpBody}
+                    onChange={(e) => setFollowUpBody(e.target.value)}
+                    placeholder="Following up briefly on my earlier note regarding {{company_name}}..."
+                    className="w-full p-2.5 rounded-lg bg-white border border-[#E6E4DD] text-xs"
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+
           <button
             type="submit"
             disabled={creating || !name.trim() || leads.length === 0}
@@ -614,14 +676,22 @@ export const CampaignsView: React.FC<CampaignsViewProps> = ({
                           className="bg-white rounded-xl border border-[#E6E4DD] p-3.5 space-y-2 text-xs"
                         >
                           <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div className="flex items-center gap-2">
+                            <div className="flex flex-wrap items-center gap-2">
                               <Mail className="w-3.5 h-3.5 text-[#5C605C]" />
+                              <span className="px-1.5 py-0.5 rounded bg-[#FAF9F6] border border-[#E6E4DD] text-[10px] font-mono text-[#5C605C]">
+                                Step {m.step_number}
+                              </span>
                               <span className="font-mono font-semibold text-[#1C1B18]">
                                 {m.recipient_email || 'Manual Contact'}
                               </span>
                               <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-[#EDEEEA] text-[#1C1B18]">
                                 {m.status}
                               </span>
+                              {m.scheduled_for && (
+                                <span className="text-[10px] font-mono text-[#5C605C]">
+                                  Due {new Date(m.scheduled_for).toLocaleDateString()}
+                                </span>
+                              )}
                             </div>
 
                             <div className="flex flex-wrap items-center gap-1.5">

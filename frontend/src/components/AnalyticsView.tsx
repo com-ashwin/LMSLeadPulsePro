@@ -40,6 +40,8 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ activeProject, onN
   const [industryFilter, setIndustryFilter] = useState('');
   const [locationFilter, setLocationFilter] = useState('');
   const [campaignFilter, setCampaignFilter] = useState('all');
+  const [dateFromFilter, setDateFromFilter] = useState('');
+  const [dateToFilter, setDateToFilter] = useState('');
 
   const [leadDays, setLeadDays] = useState(365);
   const [auditDays, setAuditDays] = useState(730);
@@ -62,6 +64,8 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ activeProject, onN
           industry: industryFilter.trim() || undefined,
           location: locationFilter.trim() || undefined,
           campaign_id: campaignFilter,
+          date_from: dateFromFilter || undefined,
+          date_to: dateToFilter || undefined,
         }),
         api.listCampaigns(activeProject.id),
         api.getRetentionPolicy(activeProject.id),
@@ -78,11 +82,11 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ activeProject, onN
     } finally {
       setLoading(false);
     }
-  }, [activeProject, industryFilter, locationFilter, campaignFilter]);
+  }, [activeProject, industryFilter, locationFilter, campaignFilter, dateFromFilter, dateToFilter]);
 
   useEffect(() => {
     void loadAnalytics();
-  }, [activeProject?.id, campaignFilter]);
+  }, [activeProject?.id, campaignFilter, dateFromFilter, dateToFilter]);
 
   const handleSaveRetention = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -196,7 +200,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ activeProject, onN
       )}
 
       {/* Filter Bar */}
-      <div className="bg-white rounded-2xl border border-[#E6E4DD] p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="bg-white rounded-2xl border border-[#E6E4DD] p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
         <input
           type="text"
           value={industryFilter}
@@ -223,10 +227,24 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ activeProject, onN
             </option>
           ))}
         </select>
+        <input
+          type="date"
+          aria-label="Date from"
+          value={dateFromFilter}
+          onChange={(e) => setDateFromFilter(e.target.value)}
+          className="h-9 px-2.5 rounded-lg bg-[#FAF9F6] border border-[#E6E4DD] text-xs font-mono"
+        />
+        <input
+          type="date"
+          aria-label="Date to"
+          value={dateToFilter}
+          onChange={(e) => setDateToFilter(e.target.value)}
+          className="h-9 px-2.5 rounded-lg bg-[#FAF9F6] border border-[#E6E4DD] text-xs font-mono"
+        />
         <button
           type="button"
           onClick={() => void loadAnalytics()}
-          className="h-9 rounded-lg bg-[#1C1B18] text-white text-xs font-medium hover:bg-[#33322D]"
+          className="min-h-9 py-2 px-3 rounded-lg bg-[#1C1B18] text-white text-xs font-medium hover:bg-[#33322D] whitespace-nowrap"
         >
           Apply Filters
         </button>

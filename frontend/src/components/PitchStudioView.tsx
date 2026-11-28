@@ -580,7 +580,7 @@ export const PitchStudioView: React.FC<PitchStudioViewProps> = ({
                   )}
 
                   <div className="pt-2 border-t border-[#E6E4DD] flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
                         onClick={() => void handleCopy()}
@@ -589,6 +589,46 @@ export const PitchStudioView: React.FC<PitchStudioViewProps> = ({
                         {copied ? <Check className="w-3.5 h-3.5 text-[#059669]" /> : <Copy className="w-3.5 h-3.5" />}
                         {copied ? 'Copied!' : 'Copy'}
                       </button>
+                      {(() => {
+                        const targetLead = leadMap.get(activePitch.lead_id);
+                        const emailVal = targetLead?.contacts.find((c) => c.contact_type === 'email')?.value;
+                        const phoneVal = targetLead?.contacts.find((c) => c.contact_type === 'phone')?.value?.replace(/[^\d]/g, '');
+                        return (
+                          <>
+                            {emailVal && (
+                              <a
+                                href={`mailto:${encodeURIComponent(emailVal)}?subject=${encodeURIComponent(subjectDraft || '')}&body=${encodeURIComponent(bodyDraft)}`}
+                                className="h-9 px-3 rounded-lg border border-[#E6E4DD] bg-[#FAF9F6] text-xs font-medium text-[#1C1B18] hover:bg-[#EDEEEA] inline-flex items-center gap-1"
+                              >
+                                Email App
+                                <ExternalLink className="w-3 h-3" />
+                              </a>
+                            )}
+                            {phoneVal && (
+                              <a
+                                href={`https://wa.me/${phoneVal}?text=${encodeURIComponent(bodyDraft)}`}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="h-9 px-3 rounded-lg border border-[#E6E4DD] bg-[#FAF9F6] text-xs font-medium text-[#1C1B18] hover:bg-[#EDEEEA] inline-flex items-center gap-1"
+                              >
+                                WhatsApp
+                                <ExternalLink className="w-3 h-3" />
+                              </a>
+                            )}
+                            {targetLead && (
+                              <a
+                                href={`https://www.linkedin.com/search/results/companies/?keywords=${encodeURIComponent(targetLead.company_name)}`}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="h-9 px-3 rounded-lg border border-[#E6E4DD] bg-[#FAF9F6] text-xs font-medium text-[#1C1B18] hover:bg-[#EDEEEA] inline-flex items-center gap-1"
+                              >
+                                LinkedIn
+                                <ExternalLink className="w-3 h-3" />
+                              </a>
+                            )}
+                          </>
+                        );
+                      })()}
                       <button
                         type="button"
                         disabled={generating}

@@ -21,6 +21,13 @@ CRMStageLiteral = Literal[
 ]
 
 
+class ProjectMemberOption(BaseModel):
+    user_id: str
+    full_name: str
+    email: str
+    role: str
+
+
 class LeadCRMUpdateRequest(BaseModel):
     pipeline_stage: CRMStageLiteral | None = None
     tags: list[str] | None = None
@@ -104,6 +111,9 @@ class CampaignCreateRequest(BaseModel):
         default="Hello {{company_name}} team,\n\nI reviewed your public website and wanted to share a brief idea from {{project_name}}."
     )
     sequence_steps_json: list[dict[str, Any]] = Field(default_factory=list)
+    follow_up_delay_days: int | None = Field(default=None, ge=1, le=30)
+    follow_up_subject: str = Field(default="", max_length=300)
+    follow_up_body: str = ""
     notes: str = ""
 
 
@@ -130,6 +140,7 @@ class CampaignMessageResponse(BaseModel):
     body_rendered: str
     status: str
     provider_message_id: str | None
+    scheduled_for: datetime | None = None
     sent_at: datetime | None
     replied_at: datetime | None
     bounced_at: datetime | None
