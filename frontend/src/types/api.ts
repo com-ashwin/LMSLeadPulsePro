@@ -83,10 +83,29 @@ export interface IntegrationConfig {
   masked_api_key: string;
   config_json: Record<string, unknown>;
   is_active: boolean;
+  is_default?: boolean;
   last_tested_at: string | null;
   last_test_status: string | null;
   last_test_message: string | null;
   updated_at: string;
+}
+
+export interface SMTPTestResult {
+  ok: boolean;
+  latency_ms: number;
+  message: string;
+}
+
+export interface IntelligenceOverview {
+  analysis: WebsiteAnalysis | null;
+  icp: IdealCustomerProfile | null;
+}
+
+export interface DiscoveryOverview {
+  providers: DiscoveryProviderCatalogItem[];
+  icp: IdealCustomerProfile | null;
+  runs: DiscoveryRun[];
+  discovery_integrations: IntegrationConfig[];
 }
 
 export interface AITestResult {

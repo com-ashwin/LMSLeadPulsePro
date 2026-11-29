@@ -26,6 +26,8 @@ class IntegrationUpsertRequest(BaseModel):
     api_key: str | None = Field(default=None, max_length=2000)
     config_json: dict[str, Any] = Field(default_factory=dict)
     is_active: bool = True
+    is_default: bool = False
+    config_id: str | None = None
 
 
 class IntegrationResponse(BaseModel):
@@ -38,6 +40,7 @@ class IntegrationResponse(BaseModel):
     masked_api_key: str
     config_json: dict[str, Any]
     is_active: bool
+    is_default: bool = False
     last_tested_at: datetime | None
     last_test_status: str | None
     last_test_message: str | None
@@ -46,6 +49,7 @@ class IntegrationResponse(BaseModel):
 
 class AITestConnectionRequest(BaseModel):
     provider: str
+    config_id: str | None = None
     model: str | None = None
     api_key: str | None = None
     base_url: str | None = None
@@ -58,6 +62,21 @@ class AITestConnectionResponse(BaseModel):
     latency_ms: int
     message: str
     sample_output: str | None = None
+
+
+class SMTPTestRequest(BaseModel):
+    config_id: str | None = None
+    host: str = Field(min_length=1, max_length=255)
+    port: int = Field(default=587, ge=1, le=65535)
+    username: str = ""
+    password: str | None = None
+    security: Literal["starttls", "ssl", "none"] = "starttls"
+
+
+class SMTPTestResponse(BaseModel):
+    ok: bool
+    latency_ms: int
+    message: str
 
 
 class BackgroundJobResponse(BaseModel):

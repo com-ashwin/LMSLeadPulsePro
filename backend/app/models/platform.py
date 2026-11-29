@@ -6,7 +6,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any
 
-from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Index, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
@@ -18,7 +18,7 @@ def _utcnow() -> datetime:
 
 class IntegrationConfig(Base):
     __tablename__ = "integration_configs"
-    __table_args__ = (UniqueConstraint("project_id", "provider", name="uq_project_provider"),)
+    __table_args__ = (Index("ix_integration_project_provider", "project_id", "provider"),)
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     project_id: Mapped[str] = mapped_column(
@@ -33,6 +33,7 @@ class IntegrationConfig(Base):
     encrypted_api_key: Mapped[str] = mapped_column(Text, default="", nullable=False)
     config_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    is_default: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     last_tested_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     last_test_status: Mapped[str | None] = mapped_column(String(32), nullable=True)
     last_test_message: Mapped[str | None] = mapped_column(Text, nullable=True)

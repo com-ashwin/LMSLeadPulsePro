@@ -101,3 +101,8 @@ class ICPResponse(BaseModel):
     updated_at: datetime
 
     model_config = {"from_attributes": True}
+
+
+class IntelligenceOverviewResponse(BaseModel):
+    analysis: WebsiteAnalysisResponse | None = None
+    icp: ICPResponse | None = None

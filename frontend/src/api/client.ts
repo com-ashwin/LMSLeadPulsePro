@@ -11,6 +11,7 @@ import type {
   DatabaseOverview,
   DatabaseSelectResponse,
   DatabaseTestResponse,
+  DiscoveryOverview,
   DiscoveryProviderCatalogItem,
   DiscoveryRun,
   ExportFormat,
@@ -18,6 +19,7 @@ import type {
   HealthStatus,
   IdealCustomerProfile,
   IntegrationConfig,
+  IntelligenceOverview,
   Lead,
   LeadListResponse,
   LeadNote,
@@ -30,6 +32,7 @@ import type {
   RetentionPolicy,
   ProjectMemberOption,
   ScoringWeights,
+  SMTPTestResult,
   SuppressionEntry,
   TokenPairResponse,
   User,
@@ -56,6 +59,25 @@ export function saveTokens(access: string, refresh: string): void {
 export function clearTokens(): void {
   localStorage.removeItem(ACCESS_TOKEN_KEY);
   localStorage.removeItem(REFRESH_TOKEN_KEY);
+  viewMemoryCache.clear();
+}
+
+const viewMemoryCache = new Map<string, unknown>();
+
+export function getViewCache<T>(key: string): T | undefined {
+  return viewMemoryCache.get(key) as T | undefined;
+}
+
+export function setViewCache<T>(key: string, value: T): void {
+  viewMemoryCache.set(key, value);
+}
+
+export function invalidateProjectCache(projectId: string): void {
+  for (const k of Array.from(viewMemoryCache.keys())) {
+    if (k.includes(projectId)) {
+      viewMemoryCache.delete(k);
+    }
+  }
 }
 
 export class ApiError extends Error {
@@ -170,12 +192,18 @@ export const api = {
   getProjectAnalytics: (id: string) =>
     request<ProjectSummaryAnalytics>(`/projects/${id}/analytics/summary`),
 
-  getAICatalog: () => request<AIProviderCatalogItem[]>('/integrations/ai-catalog'),
+  getAICatalog: async () => {
+    const hit = getViewCache<AIProviderCatalogItem[]>('ai:catalog');
+    if (hit) return hit;
+    const rows = await request<AIProviderCatalogItem[]>('/integrations/ai-catalog');
+    setViewCache('ai:catalog', rows);
+    return rows;
+  },
 
   listIntegrations: (projectId: string) =>
     request<IntegrationConfig[]>(`/projects/${projectId}/integrations`),
 
-  upsertIntegration: (
+  upsertIntegration: async (
     projectId: string,
     provider: string,
     payload: {
@@ -184,21 +212,109 @@ export const api = {
       api_key?: string;
       config_json: Record<string, unknown>;
       is_active: boolean;
+      is_default?: boolean;
+      config_id?: string;
     },
-  ) =>
-    request<IntegrationConfig>(`/projects/${projectId}/integrations/${provider}`, {
+  ) => {
+    const res = await request<IntegrationConfig>(`/projects/${projectId}/integrations/${provider}`, {
       method: 'PUT',
       body: JSON.stringify(payload),
-    }),
+    });
+    invalidateProjectCache(projectId);
+    return res;
+  },
 
-  deleteIntegration: (projectId: string, provider: string) =>
-    request<void>(`/projects/${projectId}/integrations/${provider}`, { method: 'DELETE' }),
+  createIntegration: async (
+    projectId: string,
+    provider: string,
+    payload: {
+      category: 'ai' | 'discovery' | 'verification' | 'email';
+      display_name: string;
+      api_key?: string;
+      config_json: Record<string, unknown>;
+      is_active: boolean;
+      is_default?: boolean;
+    },
+  ) => {
+    const res = await request<IntegrationConfig>(`/projects/${projectId}/integrations/${provider}`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    invalidateProjectCache(projectId);
+    return res;
+  },
+
+  updateIntegrationById: async (
+    projectId: string,
+    configId: string,
+    payload: {
+      category: 'ai' | 'discovery' | 'verification' | 'email';
+      display_name: string;
+      api_key?: string;
+      config_json: Record<string, unknown>;
+      is_active: boolean;
+      is_default?: boolean;
+    },
+  ) => {
+    const res = await request<IntegrationConfig>(
+      `/projects/${projectId}/integrations/configs/${configId}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      },
+    );
+    invalidateProjectCache(projectId);
+    return res;
+  },
+
+  setDefaultIntegration: async (projectId: string, configId: string) => {
+    const res = await request<IntegrationConfig>(
+      `/projects/${projectId}/integrations/configs/${configId}/set-default`,
+      { method: 'POST' },
+    );
+    invalidateProjectCache(projectId);
+    return res;
+  },
+
+  deleteIntegrationById: async (projectId: string, configId: string) => {
+    await request<void>(`/projects/${projectId}/integrations/configs/${configId}`, {
+      method: 'DELETE',
+    });
+    invalidateProjectCache(projectId);
+  },
+
+  deleteIntegration: async (projectId: string, provider: string) => {
+    await request<void>(`/projects/${projectId}/integrations/${provider}`, { method: 'DELETE' });
+    invalidateProjectCache(projectId);
+  },
 
   testAIConnection: (
     projectId: string,
-    payload: { provider: string; model?: string; api_key?: string; base_url?: string },
+    payload: {
+      provider: string;
+      config_id?: string;
+      model?: string;
+      api_key?: string;
+      base_url?: string;
+    },
   ) =>
     request<AITestResult>(`/projects/${projectId}/integrations/ai/test`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  testSMTPConnection: (
+    projectId: string,
+    payload: {
+      config_id?: string;
+      host: string;
+      port: number;
+      username?: string;
+      password?: string;
+      security?: 'starttls' | 'ssl' | 'none';
+    },
+  ) =>
+    request<SMTPTestResult>(`/projects/${projectId}/integrations/email/test-smtp`, {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
@@ -227,45 +343,66 @@ export const api = {
       body: JSON.stringify(payload),
     }),
 
+  getIntelligenceOverview: async (projectId: string) => {
+    const res = await request<IntelligenceOverview>(`/projects/${projectId}/intelligence/overview`);
+    setViewCache(`intel:${projectId}`, res);
+    return res;
+  },
+
   getLatestAnalysis: (projectId: string) =>
     request<WebsiteAnalysis | null>(`/projects/${projectId}/analyses/latest`),
 
-  updateAnalysis: (
+  updateAnalysis: async (
     projectId: string,
     analysisId: string,
     payload: Partial<WebsiteAnalysis> & { approve?: boolean },
-  ) =>
-    request<WebsiteAnalysis>(`/projects/${projectId}/analyses/${analysisId}`, {
+  ) => {
+    const res = await request<WebsiteAnalysis>(`/projects/${projectId}/analyses/${analysisId}`, {
       method: 'PATCH',
       body: JSON.stringify(payload),
-    }),
+    });
+    invalidateProjectCache(projectId);
+    return res;
+  },
 
-  generateICP: (
+  generateICP: async (
     projectId: string,
     payload: { analysis_id?: string; custom_guidance?: string; use_ai?: boolean },
-  ) =>
-    request<IdealCustomerProfile>(`/projects/${projectId}/icp/generate`, {
+  ) => {
+    const res = await request<IdealCustomerProfile>(`/projects/${projectId}/icp/generate`, {
       method: 'POST',
       body: JSON.stringify(payload),
-    }),
+    });
+    invalidateProjectCache(projectId);
+    return res;
+  },
 
   getLatestICP: (projectId: string) =>
     request<IdealCustomerProfile | null>(`/projects/${projectId}/icp/latest`),
 
-  updateICP: (
+  updateICP: async (
     projectId: string,
     icpId: string,
     payload: Partial<IdealCustomerProfile> & { approve?: boolean },
-  ) =>
-    request<IdealCustomerProfile>(`/projects/${projectId}/icps/${icpId}`, {
+  ) => {
+    const res = await request<IdealCustomerProfile>(`/projects/${projectId}/icps/${icpId}`, {
       method: 'PATCH',
       body: JSON.stringify(payload),
-    }),
+    });
+    invalidateProjectCache(projectId);
+    return res;
+  },
 
   getDiscoveryProviders: () =>
     request<DiscoveryProviderCatalogItem[]>('/discovery/providers'),
 
-  createDiscoveryRun: (
+  getDiscoveryOverview: async (projectId: string) => {
+    const res = await request<DiscoveryOverview>(`/projects/${projectId}/discovery/overview`);
+    setViewCache(`discovery:${projectId}`, res);
+    return res;
+  },
+
+  createDiscoveryRun: async (
     projectId: string,
     payload: {
       provider: string;
@@ -277,11 +414,14 @@ export const api = {
       target_count?: number;
       csv_rows?: Record<string, unknown>[];
     },
-  ) =>
-    request<DiscoveryRun>(`/projects/${projectId}/discovery/runs`, {
+  ) => {
+    const res = await request<DiscoveryRun>(`/projects/${projectId}/discovery/runs`, {
       method: 'POST',
       body: JSON.stringify(payload),
-    }),
+    });
+    invalidateProjectCache(projectId);
+    return res;
+  },
 
   listDiscoveryRuns: (projectId: string) =>
     request<DiscoveryRun[]>(`/projects/${projectId}/discovery/runs`),

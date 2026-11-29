@@ -46,14 +46,16 @@ class DatabaseProviderAdapter(ABC):
         kwargs: dict[str, Any] = {
             "echo": False,
             "future": True,
-            "pool_pre_ping": True,
             "connect_args": self.build_connect_args(normalized_url),
         }
         if is_serverless:
             from sqlalchemy.pool import NullPool
 
+            # NullPool opens a fresh pooled connection directly; avoid extra `SELECT 1` round-trip per HTTP call.
             kwargs["poolclass"] = NullPool
+            kwargs["pool_pre_ping"] = False
         else:
+            kwargs["pool_pre_ping"] = True
             kwargs["pool_recycle"] = 300
         return kwargs
 

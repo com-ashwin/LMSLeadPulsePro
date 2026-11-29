@@ -27,6 +27,7 @@ from app.schemas.intelligence import (
     GenerateICPRequest,
     ICPResponse,
     ICPUpdateRequest,
+    IntelligenceOverviewResponse,
     WebsiteAnalysisResponse,
     WebsiteAnalysisUpdateRequest,
 )
@@ -188,6 +189,39 @@ async def analyze_business(
     return WebsiteAnalysisResponse.model_validate(analysis)
 
 
+@router.get("/projects/{project_id}/intelligence/overview", response_model=IntelligenceOverviewResponse)
+def get_intelligence_overview(
+    project_access: tuple[Project, str] = Depends(get_project_with_access),
+    db: Session = Depends(get_db),
+) -> IntelligenceOverviewResponse:
+    """Single-roundtrip endpoint returning latest WebsiteAnalysis and IdealCustomerProfile for instant page loads."""
+    project, _role = project_access
+    analysis = (
+        db.execute(
+            select(WebsiteAnalysis)
+            .where(WebsiteAnalysis.project_id == project.id)
+            .order_by(WebsiteAnalysis.created_at.desc())
+            .limit(1)
+        )
+        .scalars()
+        .first()
+    )
+    icp = (
+        db.execute(
+            select(IdealCustomerProfile)
+            .where(IdealCustomerProfile.project_id == project.id)
+            .order_by(IdealCustomerProfile.version.desc())
+            .limit(1)
+        )
+        .scalars()
+        .first()
+    )
+    return IntelligenceOverviewResponse(
+        analysis=WebsiteAnalysisResponse.model_validate(analysis) if analysis else None,
+        icp=ICPResponse.model_validate(icp) if icp else None,
+    )
+
+
 @router.get("/projects/{project_id}/analyses/latest", response_model=WebsiteAnalysisResponse | None)
 def get_latest_analysis(
     project_access: tuple[Project, str] = Depends(get_project_with_access),
@@ -199,6 +233,7 @@ def get_latest_analysis(
             select(WebsiteAnalysis)
             .where(WebsiteAnalysis.project_id == project.id)
             .order_by(WebsiteAnalysis.created_at.desc())
+            .limit(1)
         )
         .scalars()
         .first()
@@ -350,6 +385,7 @@ def get_latest_icp(
             select(IdealCustomerProfile)
             .where(IdealCustomerProfile.project_id == project.id)
             .order_by(IdealCustomerProfile.version.desc())
+            .limit(1)
         )
         .scalars()
         .first()

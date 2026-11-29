@@ -14,17 +14,20 @@ from app.agents.lead_discovery import LeadDiscoveryAgent, LeadDiscoveryInput
 from app.agents.lead_qualification import LeadQualificationAgent
 from app.api.deps import get_current_user, get_project_with_access, require_project_admin
 from app.core.database import get_db
+from app.core.security import decrypt_secret, mask_secret
 from app.models.intelligence import IdealCustomerProfile
 from app.models.leads import Contact, DiscoveryRun, Lead, LeadScore
-from app.models.platform import BackgroundJob
+from app.models.platform import BackgroundJob, IntegrationConfig
 from app.models.project import Project
 from app.models.user import User
 from app.providers.discovery.base import DISCOVERY_PROVIDER_CATALOG, DiscoveryProviderError
 from app.providers.discovery.factory import resolve_discovery_provider
+from app.schemas.intelligence import ICPResponse
 from app.schemas.leads import (
     BatchEnrichRequest,
     BatchEnrichResponse,
     ContactResponse,
+    DiscoveryOverviewResponse,
     DiscoveryProviderCatalogItem,
     DiscoveryRunCreateRequest,
     DiscoveryRunResponse,
@@ -72,6 +75,90 @@ def _load_lead_full(db: Session, project_id: str, lead_id: str) -> Lead:
 @router.get("/discovery/providers", response_model=list[DiscoveryProviderCatalogItem])
 def list_discovery_providers() -> list[DiscoveryProviderCatalogItem]:
     return [DiscoveryProviderCatalogItem(**item) for item in DISCOVERY_PROVIDER_CATALOG]
+
+
+@router.get("/projects/{project_id}/discovery/overview", response_model=DiscoveryOverviewResponse)
+def get_discovery_overview(
+    project_access: tuple[Project, str] = Depends(get_project_with_access),
+    db: Session = Depends(get_db),
+) -> DiscoveryOverviewResponse:
+    """Single-roundtrip endpoint bundling discovery catalog, custom adapters, latest ICP, runs, and key flags."""
+    project, _role = project_access
+    icp = (
+        db.execute(
+            select(IdealCustomerProfile)
+            .where(IdealCustomerProfile.project_id == project.id)
+            .order_by(IdealCustomerProfile.is_approved.desc(), IdealCustomerProfile.version.desc())
+            .limit(1)
+        )
+        .scalars()
+        .first()
+    )
+    runs = (
+        db.execute(
+            select(DiscoveryRun)
+            .where(DiscoveryRun.project_id == project.id)
+            .order_by(DiscoveryRun.created_at.desc())
+            .limit(15)
+        )
+        .scalars()
+        .all()
+    )
+    disc_rows = (
+        db.execute(
+            select(IntegrationConfig)
+            .where(
+                IntegrationConfig.project_id == project.id,
+                IntegrationConfig.category == "discovery",
+            )
+            .order_by(IntegrationConfig.is_default.desc(), IntegrationConfig.created_at.asc())
+        )
+        .scalars()
+        .all()
+    )
+
+    built_in = [DiscoveryProviderCatalogItem(**item) for item in DISCOVERY_PROVIDER_CATALOG]
+    built_in_ids = {item.id for item in built_in}
+    disc_integrations: list[dict] = []
+    for row in disc_rows:
+        plain = ""
+        if row.encrypted_api_key:
+            try:
+                plain = decrypt_secret(row.encrypted_api_key)
+            except Exception:
+                plain = ""
+        cfg_json = row.config_json or {}
+        disc_integrations.append(
+            {
+                "id": row.id,
+                "provider": row.provider,
+                "category": row.category,
+                "display_name": row.display_name,
+                "has_api_key": bool(row.encrypted_api_key),
+                "masked_api_key": mask_secret(plain),
+                "is_active": row.is_active,
+                "is_default": bool(row.is_default),
+                "config_json": cfg_json,
+            }
+        )
+        if row.provider not in built_in_ids and row.is_active:
+            built_in.append(
+                DiscoveryProviderCatalogItem(
+                    id=row.provider,
+                    name=row.display_name or row.provider,
+                    mode="cloud_paid",
+                    requires_api_key=bool(row.encrypted_api_key),
+                    note=f"Custom Discovery API configured in project vault ({cfg_json.get('base_url') or 'Key-only vault entry'}).",
+                )
+            )
+            built_in_ids.add(row.provider)
+
+    return DiscoveryOverviewResponse(
+        providers=built_in,
+        icp=ICPResponse.model_validate(icp) if icp else None,
+        runs=[DiscoveryRunResponse.model_validate(r) for r in runs],
+        discovery_integrations=disc_integrations,
+    )
 
 
 @router.post(
@@ -146,6 +233,7 @@ async def create_discovery_run(
 
 @router.get("/projects/{project_id}/discovery/runs", response_model=list[DiscoveryRunResponse])
 def list_discovery_runs(
+    limit: int = Query(default=15, ge=1, le=50),
     project_access: tuple[Project, str] = Depends(get_project_with_access),
     db: Session = Depends(get_db),
 ) -> list[DiscoveryRunResponse]:
@@ -155,7 +243,7 @@ def list_discovery_runs(
             select(DiscoveryRun)
             .where(DiscoveryRun.project_id == project.id)
             .order_by(DiscoveryRun.created_at.desc())
-            .limit(30)
+            .limit(limit)
         )
         .scalars()
         .all()

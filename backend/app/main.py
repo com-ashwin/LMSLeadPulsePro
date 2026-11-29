@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -21,13 +22,14 @@ from app.worker import run_worker_loop
 async def lifespan(_app: FastAPI):
     settings = get_settings()
     configure_logging()
-    # Ensure schema exists in zero-config dev runs; production uses `alembic upgrade head`.
-    try:
-        Base.metadata.create_all(bind=engine)
-    except Exception as exc:
-        logging.getLogger("leadpulse.startup").warning(
-            "Startup schema check deferred cleanly: %s", type(exc).__name__
-        )
+    # Ensure schema exists only for zero-config SQLite or local dev; Vercel PostgreSQL/NeonDB uses Alembic migrations cleanly without cold-start DDL lag.
+    if not (os.environ.get("VERCEL") == "1" and engine.dialect.name != "sqlite"):
+        try:
+            Base.metadata.create_all(bind=engine)
+        except Exception as exc:
+            logging.getLogger("leadpulse.startup").warning(
+                "Startup schema check deferred cleanly: %s", type(exc).__name__
+            )
 
     stop_event = asyncio.Event()
     worker_task: asyncio.Task | None = None

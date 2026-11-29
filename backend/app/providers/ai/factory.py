@@ -35,11 +35,12 @@ def build_ai_provider(
         key = api_key or settings.anthropic_api_key
         return AnthropicAIProvider(api_key=key, model=resolved_model)
 
-    if pid in {"openai", "groq", "openrouter", "openai_compatible", "ollama"}:
+    if pid in {"openai", "groq", "openrouter", "nvidia", "openai_compatible", "ollama"}:
         env_keys = {
             "openai": settings.openai_api_key,
             "groq": settings.groq_api_key,
             "openrouter": settings.openrouter_api_key,
+            "nvidia": "",
             "openai_compatible": settings.openai_api_key,
             "ollama": "",
         }
@@ -47,6 +48,7 @@ def build_ai_provider(
             "openai": settings.openai_base_url or "https://api.openai.com/v1",
             "groq": "https://api.groq.com/openai/v1",
             "openrouter": "https://openrouter.ai/api/v1",
+            "nvidia": "https://integrate.api.nvidia.com/v1",
             "openai_compatible": settings.openai_base_url,
             "ollama": settings.ollama_base_url,
         }
@@ -66,17 +68,26 @@ def resolve_project_ai_provider(
     db: Session,
     project_id: str,
     preferred_provider: str | None = None,
+    config_id: str | None = None,
 ) -> BaseAIProvider:
-    """Resolve active encrypted project AI config first, falling back to environment defaults."""
+    """Resolve active encrypted project AI config (prioritizing explicit `config_id` or `is_default`)."""
     stmt = select(IntegrationConfig).where(
         IntegrationConfig.project_id == project_id,
         IntegrationConfig.category == "ai",
         IntegrationConfig.is_active.is_(True),
     )
-    if preferred_provider:
+    if config_id:
+        stmt = stmt.where(IntegrationConfig.id == config_id)
+    elif preferred_provider:
         stmt = stmt.where(IntegrationConfig.provider == preferred_provider)
 
-    config_row = db.execute(stmt.order_by(IntegrationConfig.updated_at.desc())).scalars().first()
+    config_row = (
+        db.execute(
+            stmt.order_by(IntegrationConfig.is_default.desc(), IntegrationConfig.updated_at.desc())
+        )
+        .scalars()
+        .first()
+    )
     if config_row is not None:
         api_key = decrypt_secret(config_row.encrypted_api_key) if config_row.encrypted_api_key else ""
         cfg = config_row.config_json or {}

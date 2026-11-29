@@ -7,6 +7,8 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
+from app.schemas.intelligence import ICPResponse
+
 
 class DiscoveryProviderCatalogItem(BaseModel):
     id: str
@@ -25,6 +27,13 @@ class DiscoveryRunCreateRequest(BaseModel):
     keywords: list[str] = Field(default_factory=list)
     target_count: int = Field(default=20, ge=1, le=100)
     csv_rows: list[dict[str, Any]] = Field(default_factory=list)
+
+
+class DiscoveryOverviewResponse(BaseModel):
+    providers: list[DiscoveryProviderCatalogItem]
+    icp: ICPResponse | None = None
+    runs: list["DiscoveryRunResponse"]
+    discovery_integrations: list[dict[str, Any]]
 
 
 class DiscoveryRunResponse(BaseModel):

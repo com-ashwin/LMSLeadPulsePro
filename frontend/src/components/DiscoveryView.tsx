@@ -14,8 +14,9 @@ import {
   ShieldAlert,
   Upload,
 } from 'lucide-react';
-import { api, ApiError } from '../api/client';
+import { api, ApiError, getViewCache } from '../api/client';
 import type {
+  DiscoveryOverview,
   DiscoveryProviderCatalogItem,
   DiscoveryRun,
   IdealCustomerProfile,
@@ -104,37 +105,47 @@ export const DiscoveryView: React.FC<DiscoveryViewProps> = ({
 
   const parsedCsvRows = useMemo(() => parseCsvText(csvText), [csvText]);
 
+  const applyOverview = useCallback(
+    (overview: DiscoveryOverview, proj: Project) => {
+      setProviders(overview.providers);
+      setLatestIcp(overview.icp);
+      setRuns(overview.runs);
+      setIntegrations(overview.discovery_integrations);
+
+      if (overview.icp) {
+        setIndustry((prev) => prev || overview.icp!.target_industries[0] || proj.industry || '');
+        setLocation((prev) => prev || overview.icp!.geographic_locations[0] || proj.geo_targets[0] || '');
+        setBusinessCategory((prev) => prev || overview.icp!.business_categories[0] || '');
+        setCompanySize(
+          (prev) => prev || overview.icp!.company_sizes[0] || proj.target_company_sizes[0] || '',
+        );
+      } else {
+        setIndustry((prev) => prev || proj.industry || '');
+        setLocation((prev) => prev || proj.geo_targets[0] || '');
+      }
+    },
+    [],
+  );
+
   const loadContext = useCallback(async () => {
     if (!activeProject) return;
-    setLoading(true);
+    const cached = getViewCache<DiscoveryOverview>(`discovery:${activeProject.id}`);
+    if (cached) {
+      applyOverview(cached, activeProject);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
     setError(null);
     try {
-      const [providerCatalog, icp, runHistory, ints] = await Promise.all([
-        api.getDiscoveryProviders(),
-        api.getLatestICP(activeProject.id),
-        api.listDiscoveryRuns(activeProject.id),
-        api.listIntegrations(activeProject.id),
-      ]);
-      setProviders(providerCatalog);
-      setLatestIcp(icp);
-      setRuns(runHistory);
-      setIntegrations(ints);
-
-      if (icp) {
-        setIndustry((prev) => prev || icp.target_industries[0] || activeProject.industry || '');
-        setLocation((prev) => prev || icp.geographic_locations[0] || activeProject.geo_targets[0] || '');
-        setBusinessCategory((prev) => prev || icp.business_categories[0] || '');
-        setCompanySize((prev) => prev || icp.company_sizes[0] || activeProject.target_company_sizes[0] || '');
-      } else {
-        setIndustry((prev) => prev || activeProject.industry || '');
-        setLocation((prev) => prev || activeProject.geo_targets[0] || '');
-      }
+      const overview = await api.getDiscoveryOverview(activeProject.id);
+      applyOverview(overview, activeProject);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Failed to load discovery configuration');
     } finally {
       setLoading(false);
     }
-  }, [activeProject]);
+  }, [activeProject, applyOverview]);
 
   useEffect(() => {
     setLastRun(null);
@@ -142,6 +153,9 @@ export const DiscoveryView: React.FC<DiscoveryViewProps> = ({
     setLocation('');
     setBusinessCategory('');
     setCompanySize('');
+  }, [activeProject?.id]);
+
+  useEffect(() => {
     void loadContext();
   }, [loadContext]);
 

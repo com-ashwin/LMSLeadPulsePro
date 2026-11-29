@@ -9,8 +9,14 @@ import {
   Sparkles,
   Target,
 } from 'lucide-react';
-import { api, ApiError } from '../api/client';
-import type { IdealCustomerProfile, NavSection, Project, WebsiteAnalysis } from '../types/api';
+import { api, ApiError, getViewCache } from '../api/client';
+import type {
+  IdealCustomerProfile,
+  IntelligenceOverview,
+  NavSection,
+  Project,
+  WebsiteAnalysis,
+} from '../types/api';
 
 interface IntelligenceViewProps {
   activeProject: Project | null;
@@ -102,19 +108,35 @@ export const IntelligenceView: React.FC<IntelligenceViewProps> = ({
     setProductDetails(activeProject.product_details ?? '');
     setError(null);
     setNotice(null);
-    setLoadingInitial(true);
-    Promise.all([
-      api.getLatestAnalysis(activeProject.id),
-      api.getLatestICP(activeProject.id),
-    ])
-      .then(([a, i]) => {
-        setAnalysis(a);
-        setIcp(i);
+
+    const cached = getViewCache<IntelligenceOverview>(`intel:${activeProject.id}`);
+    if (cached) {
+      setAnalysis(cached.analysis);
+      setIcp(cached.icp);
+      setLoadingInitial(false);
+    } else {
+      setLoadingInitial(true);
+    }
+
+    let cancelled = false;
+    api
+      .getIntelligenceOverview(activeProject.id)
+      .then((res) => {
+        if (cancelled) return;
+        setAnalysis(res.analysis);
+        setIcp(res.icp);
       })
       .catch((err) => {
-        setError(err instanceof Error ? err.message : 'Failed loading intelligence data.');
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : 'Failed loading intelligence data.');
+        }
       })
-      .finally(() => setLoadingInitial(false));
+      .finally(() => {
+        if (!cancelled) setLoadingInitial(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [activeProject?.id]);
 
   if (!activeProject) {

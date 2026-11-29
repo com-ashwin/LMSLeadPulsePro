@@ -155,28 +155,52 @@ class SMTPSendProvider(BaseEmailProvider):
         username: str = "",
         password: str = "",
         use_tls: bool = True,
+        security: str = "starttls",
     ) -> None:
         self._host = host
         self._port = int(port)
         self._username = username
         self._password = password
         self._use_tls = use_tls
+        self._security = (security or ("ssl" if int(port) == 465 else ("starttls" if use_tls else "none"))).lower()
 
     def _send_blocking(self, payload: EmailPayload) -> str:
         msg = _build_mime(payload)
-        if self._port == 465:
+        if self._security == "ssl" or self._port == 465:
             with smtplib.SMTP_SSL(self._host, self._port, timeout=15) as server:
                 if self._username and self._password:
                     server.login(self._username, self._password)
                 server.send_message(msg)
         else:
             with smtplib.SMTP(self._host, self._port, timeout=15) as server:
-                if self._use_tls:
+                if self._security == "starttls" or (self._security != "none" and self._use_tls):
                     server.starttls()
                 if self._username and self._password:
                     server.login(self._username, self._password)
                 server.send_message(msg)
         return str(msg.get("Message-ID") or f"smtp-{uuid.uuid4()}")
+
+    def test_connection(self) -> str:
+        """Verify live TCP/TLS handshake and optional SMTP authentication without sending email."""
+        if not self._host:
+            raise EmailDeliveryError("SMTP host is required.")
+        try:
+            if self._security == "ssl" or self._port == 465:
+                with smtplib.SMTP_SSL(self._host, self._port, timeout=12) as server:
+                    code, banner = server.ehlo()
+                    if self._username and self._password:
+                        server.login(self._username, self._password)
+                    return f"SMTP SSL handshake passed ({code}): {banner.decode('utf-8', 'ignore')[:80]}"
+            with smtplib.SMTP(self._host, self._port, timeout=12) as server:
+                code, banner = server.ehlo()
+                if self._security == "starttls" or (self._security != "none" and self._use_tls):
+                    server.starttls()
+                    code, banner = server.ehlo()
+                if self._username and self._password:
+                    server.login(self._username, self._password)
+                return f"SMTP connection verified ({code}): {banner.decode('utf-8', 'ignore')[:80]}"
+        except Exception as exc:
+            raise EmailDeliveryError(f"SMTP test failed: {exc}") from exc
 
     async def send(self, payload: EmailPayload) -> EmailDeliveryResult:
         if not self._host:
@@ -201,27 +225,32 @@ class ManualOutreachProvider(BaseEmailProvider):
         )
 
 
-def resolve_email_provider(db: Session, project_id: str, provider_id: str) -> BaseEmailProvider:
+def resolve_email_provider(
+    db: Session, project_id: str, provider_id: str, config_id: str | None = None
+) -> BaseEmailProvider:
     if provider_id == "manual":
         return ManualOutreachProvider()
 
+    stmt = select(IntegrationConfig).where(
+        IntegrationConfig.project_id == project_id,
+        IntegrationConfig.is_active.is_(True),
+    )
+    if config_id:
+        stmt = stmt.where(IntegrationConfig.id == config_id)
+    else:
+        stmt = stmt.where(IntegrationConfig.provider == provider_id)
+
     cfg = (
-        db.execute(
-            select(IntegrationConfig).where(
-                IntegrationConfig.project_id == project_id,
-                IntegrationConfig.provider == provider_id,
-                IntegrationConfig.is_active.is_(True),
-            )
-        )
+        db.execute(stmt.order_by(IntegrationConfig.is_default.desc(), IntegrationConfig.updated_at.desc()))
         .scalars()
         .first()
     )
-    if cfg is None or not cfg.encrypted_api_key:
+    if cfg is None or (provider_id != "smtp" and not cfg.encrypted_api_key):
         raise EmailDeliveryError(
             f"Delivery provider '{provider_id}' is not configured in this project's Integrations vault."
         )
 
-    secret = decrypt_secret(cfg.encrypted_api_key)
+    secret = decrypt_secret(cfg.encrypted_api_key) if cfg.encrypted_api_key else ""
     meta = cfg.config_json or {}
 
     if provider_id == "gmail_oauth":
@@ -240,6 +269,7 @@ def resolve_email_provider(db: Session, project_id: str, provider_id: str) -> Ba
             username=str(meta.get("username") or ""),
             password=secret,
             use_tls=bool(meta.get("use_tls", True)),
+            security=str(meta.get("security") or ("ssl" if int(meta.get("port") or 587) == 465 else "starttls")),
         )
 
     raise EmailDeliveryError(f"Unsupported email delivery provider: {provider_id}")
